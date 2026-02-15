@@ -8,61 +8,71 @@ export class CollisionSystem {
     const s = state.settings;
     const width = state.canvas.width;
     const height = state.canvas.height;
+    const radius = s.particleSpacing * 0.45;
     const wallThickness = 20;
-    const particleRadius = 8.5;
-    const b = 5;
 
-    // 1. Boundary Collisions
-    if (p.pos.x < wallThickness + b) { p.pos.x = wallThickness + b; p.vel.x *= -0.3; }
-    if (p.pos.x > width - wallThickness - b) { p.pos.x = width - wallThickness - b; p.vel.x *= -0.3; }
-    if (p.pos.y < wallThickness + b) { p.pos.y = wallThickness + b; p.vel.y *= -0.3; }
-    if (p.pos.y > height - wallThickness - b) { p.pos.y = height - wallThickness - b; p.vel.y *= -0.2; }
+    // 1. Boundary Collisions (Outer Box)
+    if (p.pos.x < wallThickness + radius) { p.pos.x = wallThickness + radius; p.vel.x *= -0.4; }
+    if (p.pos.x > width - wallThickness - radius) { p.pos.x = width - wallThickness - radius; p.vel.x *= -0.4; }
+    if (p.pos.y < wallThickness + radius) { p.pos.y = wallThickness + radius; p.vel.y *= -0.4; }
+    if (p.pos.y > height - wallThickness - radius) { p.pos.y = height - wallThickness - radius; p.vel.y *= -0.3; }
 
     // 2. Prop Collisions (Walls, Heaters, Coolers)
-    const handleEdgeCollision = (obj, isHeater, isCooler) => {
-      for (let i = 0; i < obj.points.length; i++) {
-        const p1 = obj.points[i];
-        const p2 = obj.points[(i + 1) % obj.points.length];
-        const edge = { x: p2.x - p1.x, y: p2.y - p1.y };
-        const edgeLenSq = edge.x**2 + edge.y**2;
-        if (edgeLenSq < 1) continue;
-        
-        const edgeLen = Math.sqrt(edgeLenSq);
-        const edgeNorm = { x: -edge.y / edgeLen, y: edge.x / edgeLen };
-        const toP = { x: p.pos.x - p1.x, y: p.pos.y - p1.y };
-        
-        const dot = toP.x * edgeNorm.x + toP.y * edgeNorm.y;
-        const along = (toP.x * edge.x + toP.y * edge.y) / edgeLenSq;
-        
-        if (along >= 0 && along <= 1 && Math.abs(dot) < particleRadius * 1.5) {
-           const penetration = particleRadius - Math.abs(dot);
-           if (penetration > 0) {
-             const sign = Math.sign(dot);
-             p.pos.x += edgeNorm.x * penetration * sign;
-             p.pos.y += edgeNorm.y * penetration * sign;
+    const handleProp = (obj, isHeater, isCooler) => {
+      if (obj.isBoundary) return; // Boundary handled by box logic above
+      
+      // Derive the original segment from the 4 points (0+3 = start, 1+2 = end)
+      const startX = (obj.points[0].x + obj.points[3].x) * 0.5;
+      const startY = (obj.points[0].y + obj.points[3].y) * 0.5;
+      const endX = (obj.points[1].x + obj.points[2].x) * 0.5;
+      const endY = (obj.points[1].y + obj.points[2].y) * 0.5;
+      const propThickness = 20;
 
-             const vDotN = p.vel.x * edgeNorm.x + p.vel.y * edgeNorm.y;
-             if (vDotN * sign < 0) {
-                const bounce = 0.15;
-                const friction = 0.96;
-                const vnX = edgeNorm.x * vDotN;
-                const vnY = edgeNorm.y * vDotN;
-                const vtX = p.vel.x - vnX;
-                const vtY = p.vel.y - vnY;
-                p.vel.x = vtX * friction - vnX * bounce;
-                p.vel.y = vtY * friction - vnY * bounce;
-             }
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 0.1) return;
 
-             if (isHeater) p.temperature = Math.min(1, p.temperature + 0.02 * dt);
-             else if (isCooler) p.temperature = Math.max(0, p.temperature - 0.02 * dt);
-           }
+      // Project particle onto segment
+      let t = ((p.pos.x - startX) * dx + (p.pos.y - startY) * dy) / l2;
+      t = Math.max(0, Math.min(1, t));
+
+      const px = startX + t * dx;
+      const py = startY + t * dy;
+
+      const distDX = p.pos.x - px;
+      const distDY = p.pos.y - py;
+      const dist2 = distDX * distDX + distDY * distDY;
+      const minDist = (propThickness * 0.5) + radius;
+
+      // Solid collision resolution
+      if (dist2 < minDist * minDist) {
+        const dist = Math.sqrt(dist2) || 0.0001;
+        const nx = distDX / dist;
+        const ny = distDY / dist;
+        const penetration = minDist - dist;
+
+        p.pos.x += nx * penetration;
+        p.pos.y += ny * penetration;
+
+        // Bounce and friction response
+        const vDotN = p.vel.x * nx + p.vel.y * ny;
+        if (vDotN < 0) {
+          const bounce = 0.25;
+          const friction = 0.95;
+          p.vel.x = (p.vel.x - nx * vDotN) * friction - nx * vDotN * bounce;
+          p.vel.y = (p.vel.y - ny * vDotN) * friction - ny * vDotN * bounce;
         }
+
+        // Thermal effects from contact
+        if (isHeater) p.temperature = Math.min(1, p.temperature + 0.15 * dt);
+        if (isCooler) p.temperature = Math.max(0, p.temperature - 0.15 * dt);
       }
     };
 
-    state.walls.forEach(w => handleEdgeCollision(w, false, false));
-    state.heaters.forEach(h => handleEdgeCollision(h, true, false));
-    state.coolers.forEach(c => handleEdgeCollision(c, false, true));
+    state.walls.forEach(w => handleProp(w, false, false));
+    state.heaters.forEach(h => handleProp(h, true, false));
+    state.coolers.forEach(c => handleProp(c, false, true));
   }
 
   static resolveDynamicCollisions(state, hash) {

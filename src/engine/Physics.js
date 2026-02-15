@@ -19,7 +19,7 @@ export class PhysicsEngine {
 
     const s = state.settings;
     const particles = state.particles;
-    const subSteps = 2;
+    const subSteps = 4;
     const dt = 1.0 / subSteps;
 
     // 1. Build Spatial Index (once per frame)
