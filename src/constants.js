@@ -30,7 +30,8 @@ export const DEFAULT_SETTINGS = {
 
 export const TOOLS = [
   { id: 'add', icon: '✚', label: 'Add substance' },
-  { id: 'erase', icon: '✕', label: 'Erase' },
+  { id: 'erase_substance', icon: '🧹', label: 'Erase Substance' },
+  { id: 'erase_props', icon: '🗑️', label: 'Erase Props' },
   { id: 'heat', icon: '🔥', label: 'Heat' },
   { id: 'cool', icon: '❄', label: 'Cool' },
   { id: 'grab', icon: '✋', label: 'Grab' },

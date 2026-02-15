@@ -195,14 +195,15 @@ export class Renderer {
 
   drawCursor() {
     const { ctx, mouse, tool, settings, drawStart } = state;
-    if (['add', 'heat', 'cool', 'erase', 'grab'].includes(tool)) {
+    if (['add', 'heat', 'cool', 'erase_substance', 'erase_props', 'grab'].includes(tool)) {
       ctx.setLineDash([5, 5]);
       ctx.lineWidth = 2;
       ctx.shadowBlur = 10;
       if (tool === 'add') ctx.strokeStyle = ctx.shadowColor = '#fff';
       else if (tool === 'heat') ctx.strokeStyle = ctx.shadowColor = '#ff6622';
       else if (tool === 'cool') ctx.strokeStyle = ctx.shadowColor = '#44aaff';
-      else if (tool === 'erase') ctx.strokeStyle = ctx.shadowColor = '#ff4444';
+      else if (tool === 'erase_substance') ctx.strokeStyle = ctx.shadowColor = '#ff4444';
+      else if (tool === 'erase_props') ctx.strokeStyle = ctx.shadowColor = '#ffaa44';
       else ctx.strokeStyle = ctx.shadowColor = '#ffffff';
 
       ctx.beginPath();

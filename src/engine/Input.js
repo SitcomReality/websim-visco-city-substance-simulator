@@ -142,8 +142,10 @@ export class InputHandler {
       });
     } else if (tool === 'add') {
       this.addParticles(mouse.x, mouse.y);
-    } else if (tool === 'erase') {
-      this.eraseObjects(mouse.x, mouse.y);
+    } else if (tool === 'erase_substance') {
+      this.eraseSubstance(mouse.x, mouse.y);
+    } else if (tool === 'erase_props') {
+      this.eraseProps(mouse.x, mouse.y);
     } else if (tool === 'heat') {
       this.heatParticles(mouse.x, mouse.y, true);
     } else if (tool === 'cool') {
@@ -192,28 +194,33 @@ export class InputHandler {
     }
   }
 
-  eraseObjects(mx, my) {
+  eraseSubstance(mx, my) {
     const brush = state.settings.brushSize;
+    const initialCount = state.particles.length;
     
     // Erase particles
     state.particles = state.particles.filter(p => dist(p.pos, {x: mx, y: my}) > brush);
     
-    // Rebuild springs safely
-    state.springs = [];
-    const spacing = state.settings.particleSpacing;
-    state.particles.forEach((p1, i) => {
-      let bonds = 0;
-      state.particles.forEach((p2, j) => {
-        if (i >= j || bonds > 4) return;
-        const d = dist(p1.pos, p2.pos);
-        if (d < spacing * 1.4) {
-          state.springs.push({ p1: i, p2: j, restLength: Math.max(d, spacing * 0.9) });
-          bonds++;
-        }
+    // If we removed something, rebuild springs (heavy but necessary for consistency)
+    if (state.particles.length !== initialCount) {
+      state.springs = [];
+      const spacing = state.settings.particleSpacing;
+      state.particles.forEach((p1, i) => {
+        let bonds = 0;
+        state.particles.forEach((p2, j) => {
+          if (i >= j || bonds > 4) return;
+          const d = dist(p1.pos, p2.pos);
+          if (d < spacing * 1.4) {
+            state.springs.push({ p1: i, p2: j, restLength: Math.max(d, spacing * 0.9) });
+            bonds++;
+          }
+        });
       });
-    });
-    
-    // Erase walls, heaters, coolers
+    }
+  }
+
+  eraseProps(mx, my) {
+    const brush = state.settings.brushSize;
     const eraseFromArray = (arr) => {
       return arr.filter(obj => {
         // Check if any point of the object is within brush

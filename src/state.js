@@ -25,12 +25,20 @@ export const state = {
   ctx: null,
   
   // Logic to clear
-  clear() {
+  clearSubstance() {
     this.particles = [];
     this.springs = [];
     this.triangles = [];
+  }
+
+  clearProps() {
     this.walls = [];
     this.heaters = [];
     this.coolers = [];
+  }
+
+  clear() {
+    this.clearSubstance();
+    this.clearProps();
   }
 };

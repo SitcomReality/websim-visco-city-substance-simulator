@@ -192,7 +192,8 @@ export class UIManager {
     };
     document.getElementById('btn-freeze').onclick = () => state.particles.forEach(p => p.temperature = 0);
     document.getElementById('btn-melt').onclick = () => state.particles.forEach(p => p.temperature = 1);
-    document.getElementById('btn-clear').onclick = () => state.clear();
+    document.getElementById('btn-clear-substance').onclick = () => state.clearSubstance();
+    document.getElementById('btn-clear-props').onclick = () => state.clearProps();
     
     const pauseBtn = document.getElementById('btn-pause');
     pauseBtn.onclick = () => {
