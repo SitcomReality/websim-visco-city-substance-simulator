@@ -152,6 +152,7 @@ export class InputHandler {
             accElectricity: 0 // Track for floating text
         });
         Economy.deductCost('wheel', 1, mouse.x, mouse.y);
+        state.saveLevel();
         return;
     }
 
@@ -186,6 +187,7 @@ export class InputHandler {
           state.coolers.push(obj);
           Economy.deductCost('cooler', length, mouse.x, mouse.y);
         }
+        state.saveLevel();
       }
     }
   }

@@ -81,10 +81,20 @@ export class ToolActions {
       });
     };
     
+    const wCount = state.walls.length;
+    const hCount = state.heaters.length;
+    const cCount = state.coolers.length;
+    const whCount = state.wheels.length;
+
     state.walls = eraseFromArray(state.walls);
     state.heaters = eraseFromArray(state.heaters);
     state.coolers = eraseFromArray(state.coolers);
     state.wheels = state.wheels.filter(w => dist(w.pos, {x: mx, y: my}) > brush);
+
+    if (wCount !== state.walls.length || hCount !== state.heaters.length || 
+        cCount !== state.coolers.length || whCount !== state.wheels.length) {
+      state.saveLevel();
+    }
   }
 
   static heatParticles(mx, my, isHeating) {

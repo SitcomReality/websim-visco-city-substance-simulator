@@ -232,6 +232,7 @@ export class SidebarController {
                 color: '#333',
                 isBoundary: true
             });
+            state.saveLevel();
         }
     };
 

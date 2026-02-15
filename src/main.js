@@ -7,6 +7,7 @@ import { UIManager } from 'ui';
 class App {
   constructor() {
     this.initCanvas();
+    state.loadLevel();
     this.physics = new PhysicsEngine();
     this.renderer = new Renderer();
     this.input = new InputHandler();

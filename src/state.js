@@ -48,5 +48,38 @@ export const state = {
   clear() {
     this.clearSubstance();
     this.clearProps();
+  },
+
+  saveLevel() {
+    const data = {
+      walls: this.walls,
+      heaters: this.heaters,
+      coolers: this.coolers,
+      wheels: this.wheels,
+      currency: this.currency,
+      electricity: this.electricity,
+      gameMode: this.gameMode
+    };
+    localStorage.setItem('visco_city_save_v1', JSON.stringify(data));
+  },
+
+  loadLevel() {
+    const saved = localStorage.getItem('visco_city_save_v1');
+    if (!saved) return false;
+    try {
+      const data = JSON.parse(saved);
+      this.walls = data.walls || [];
+      this.heaters = data.heaters || [];
+      this.coolers = data.coolers || [];
+      this.wheels = data.wheels || [];
+      this.currency = typeof data.currency === 'number' ? data.currency : this.currency;
+      this.electricity = typeof data.electricity === 'number' ? data.electricity : this.electricity;
+      // We don't force gameMode here to allow the ModeSelector to still function, 
+      // but we store it for reference if needed.
+      return true;
+    } catch (e) {
+      console.error("Failed to load Visco-City save:", e);
+      return false;
+    }
   }
 };
