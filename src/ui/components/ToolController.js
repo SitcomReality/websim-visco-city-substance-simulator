@@ -1,5 +1,5 @@
 import { state } from 'state';
-import { TOOLS } from 'constants';
+import { TOOLS, COSTS } from 'constants';
 
 export class ToolController {
   constructor(onToolChange) {
@@ -13,8 +13,21 @@ export class ToolController {
     
     const createBtn = (tool) => {
       const btn = document.createElement('button');
-      btn.className = `tool-btn w-9 h-9 md:w-11 md:h-11 rounded-lg flex items-center justify-center transition-all bg-neutral-800/20 hover:bg-neutral-800/60 border border-white/5 overflow-hidden group`;
-      btn.innerHTML = `<img src="${tool.icon}" class="w-6 h-6 md:w-7 md:h-7 object-contain opacity-70 group-hover:opacity-100 transition-opacity" alt="${tool.label}">`;
+      btn.className = `tool-btn relative w-9 h-9 md:w-11 md:h-11 rounded-lg flex items-center justify-center transition-all bg-neutral-800/20 hover:bg-neutral-800/60 border border-white/5 overflow-hidden group`;
+      
+      let costLabel = '';
+      if (state.gameMode === 'challenge') {
+        if (tool.id === 'add') costLabel = `$${COSTS.particle}`;
+        else if (tool.id === 'wall') costLabel = `$${COSTS.wallPerUnit}/px`;
+        else if (tool.id === 'heater') costLabel = `$${COSTS.heaterPerUnit}/px`;
+        else if (tool.id === 'cooler') costLabel = `$${COSTS.coolerPerUnit}/px`;
+        else if (tool.id === 'wheel') costLabel = `$${COSTS.wheel}`;
+      }
+
+      btn.innerHTML = `
+        <img src="${tool.icon}" class="w-6 h-6 md:w-7 md:h-7 object-contain opacity-70 group-hover:opacity-100 transition-opacity" alt="${tool.label}">
+        ${costLabel ? `<div class="absolute bottom-0 left-0 right-0 bg-black/60 text-[7px] md:text-[8px] text-amber-400 font-bold py-0.5 pointer-events-none">${costLabel}</div>` : ''}
+      `;
       btn.title = tool.label;
       btn.onclick = () => {
         state.tool = tool.id;

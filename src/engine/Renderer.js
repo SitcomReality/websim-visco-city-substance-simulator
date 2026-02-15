@@ -1,6 +1,7 @@
 import { state } from 'state';
 import { COLORS } from 'constants';
-import { lerp, tempToHeatColor } from 'math';
+import { lerp, tempToHeatColor, dist } from 'math';
+import { Economy } from './input/Economy.js';
 
 export class Renderer {
   constructor() {
@@ -295,6 +296,16 @@ export class Renderer {
         ctx.lineTo(mouse.x, mouse.y);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Challenge mode cost preview
+        if (state.gameMode === 'challenge') {
+          const length = dist(drawStart, mouse);
+          const cost = Economy.getCost(tool, length);
+          ctx.font = 'bold 16px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = state.currency >= cost ? '#fbbf24' : '#ef4444';
+          ctx.fillText(`$${cost}`, mouse.x + 20, mouse.y - 20);
+        }
       } else {
         // Show crosshair when not dragging
         ctx.strokeStyle = tool === 'wall' ? '#888' : tool === 'heater' ? '#ff6600' : '#00ccff';

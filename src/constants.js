@@ -44,7 +44,7 @@ export const TOOLS = [
 export const COSTS = {
   particle: 5,           // Per particle added
   wallPerUnit: 2,        // Per pixel of wall length
+  heaterPerUnit: 3,      // Per pixel of heater length
+  coolerPerUnit: 3,      // Per pixel of cooler length
   wheel: 300,
-  heater: 250,
-  cooler: 250,
 };

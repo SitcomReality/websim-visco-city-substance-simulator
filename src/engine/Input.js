@@ -161,8 +161,7 @@ export class InputHandler {
       const length = Math.sqrt(dx * dx + dy * dy);
       
       if (length > 15) {
-        if (tool === 'wall' && !Economy.canAfford('wall', length)) return;
-        if ((tool === 'heater' || tool === 'cooler') && !Economy.canAfford(tool)) return;
+        if (!Economy.canAfford(tool, length)) return;
         
         const thickness = 20;
         const nx = -dy / length;
@@ -182,10 +181,10 @@ export class InputHandler {
           Economy.deductCost('wall', length, mouse.x, mouse.y);
         } else if (tool === 'heater') {
           state.heaters.push(obj);
-          Economy.deductCost('heater', 1, mouse.x, mouse.y);
+          Economy.deductCost('heater', length, mouse.x, mouse.y);
         } else if (tool === 'cooler') {
           state.coolers.push(obj);
-          Economy.deductCost('cooler', 1, mouse.x, mouse.y);
+          Economy.deductCost('cooler', length, mouse.x, mouse.y);
         }
       }
     }
