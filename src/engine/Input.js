@@ -32,6 +32,7 @@ export class InputHandler {
 
     canvas.addEventListener('mousedown', (e) => {
       state.mouse.pressed = true;
+      state.mouse.startedOnCanvas = true;
       handleMove(e.clientX, e.clientY);
       this.processStartAction();
     });
@@ -44,8 +45,11 @@ export class InputHandler {
     });
 
     window.addEventListener('mouseup', () => {
+      // Only finalize actions if the interaction began on the canvas.
+      const beganOnCanvas = !!state.mouse.startedOnCanvas;
       state.mouse.pressed = false;
-      this.processEndAction();
+      state.mouse.startedOnCanvas = false;
+      if (beganOnCanvas) this.processEndAction();
       state.draggedParticles = [];
       state.drawStart = null;
     });
@@ -53,6 +57,7 @@ export class InputHandler {
     // Touch
     canvas.addEventListener('touchstart', (e) => {
       state.mouse.pressed = true;
+      state.mouse.startedOnCanvas = true;
       const t = e.touches[0];
       handleMove(t.clientX, t.clientY);
       this.processStartAction();
@@ -66,8 +71,11 @@ export class InputHandler {
     }, { passive: false });
 
     canvas.addEventListener('touchend', () => {
+      // Only finalize actions if the interaction began on the canvas.
+      const beganOnCanvas = !!state.mouse.startedOnCanvas;
       state.mouse.pressed = false;
-      this.processEndAction();
+      state.mouse.startedOnCanvas = false;
+      if (beganOnCanvas) this.processEndAction();
       state.draggedParticles = [];
       state.drawStart = null;
     });

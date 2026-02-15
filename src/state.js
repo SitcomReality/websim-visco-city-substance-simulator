@@ -17,7 +17,7 @@ export const state = {
   showHeatMap: false,
   colorIndex: 0,
   
-  mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false },
+  mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false, startedOnCanvas: false },
   draggedParticles: [], // Array of { index, offsetX, offsetY }
   drawStart: null, // For drawing walls/heaters/coolers
   wheels: [],
