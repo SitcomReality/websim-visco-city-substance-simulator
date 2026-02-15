@@ -15,10 +15,10 @@ export class UIManager {
     const manipGroup = document.getElementById('group-manipulation');
     const propGroup = document.getElementById('group-props');
     
-    // Helper to create tool btn
     const createBtn = (tool) => {
       const btn = document.createElement('button');
-      btn.className = `tool-btn w-10 h-10 md:w-11 md:h-11 rounded-lg flex items-center justify-center text-xl transition-all text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 border border-transparent`;
+      // Slightly smaller on mobile for density
+      btn.className = `tool-btn w-8 h-8 md:w-11 md:h-11 rounded-lg flex items-center justify-center text-lg md:text-xl transition-all text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 border border-transparent`;
       btn.innerHTML = tool.icon;
       btn.title = tool.label;
       btn.onclick = () => {
@@ -29,17 +29,13 @@ export class UIManager {
       return btn;
     };
 
-    // Separate tools into groups
     const manipTools = ['add', 'heat', 'cool', 'grab', 'erase_substance'];
     const propTools = ['wall', 'heater', 'cooler', 'erase_props'];
 
     TOOLS.forEach(tool => {
         const btn = createBtn(tool);
-        if (manipTools.includes(tool.id)) {
-            manipGroup.appendChild(btn);
-        } else if (propTools.includes(tool.id)) {
-            propGroup.appendChild(btn);
-        }
+        if (manipTools.includes(tool.id)) manipGroup.appendChild(btn);
+        else if (propTools.includes(tool.id)) propGroup.appendChild(btn);
     });
     
     this.updateToolUI();
@@ -203,14 +199,30 @@ export class UIManager {
 
   initColors() {
     const bar = document.getElementById('color-bar');
+    const activeBtn = document.getElementById('active-color-btn');
+    const palette = document.getElementById('color-palette');
+
+    // Toggle palette visibility
+    activeBtn.onclick = (e) => {
+        e.stopPropagation();
+        palette.classList.toggle('hidden');
+    };
+
+    // Close palette when clicking elsewhere
+    window.addEventListener('click', () => {
+        palette.classList.add('hidden');
+    });
+
+    palette.onclick = (e) => e.stopPropagation();
+
     COLORS.forEach((color, idx) => {
       const btn = document.createElement('button');
-      btn.className = `color-btn w-6 h-6 md:w-8 md:h-8 rounded-full transition-all hover:scale-110`;
+      btn.className = `color-btn w-8 h-8 md:w-8 md:h-8 rounded-full transition-all hover:scale-110 border-2 border-transparent`;
       btn.style.backgroundColor = `hsl(${color.h}, ${color.s}%, ${color.l}%)`;
       btn.onclick = () => {
         state.colorIndex = idx;
         this.updateColorUI();
-        // Auto-switch to Add tool
+        palette.classList.add('hidden'); // Close on select
         if (state.tool !== 'add') {
             state.tool = 'add';
             this.updateToolUI();
@@ -249,10 +261,14 @@ export class UIManager {
   }
 
   updateColorUI() {
+    const activeBtn = document.getElementById('active-color-btn');
+    const color = COLORS[state.colorIndex];
+    activeBtn.style.backgroundColor = `hsl(${color.h}, ${color.s}%, ${color.l}%)`;
+
     document.querySelectorAll('.color-btn').forEach(btn => {
       const active = parseInt(btn.dataset.idx) === state.colorIndex;
-      btn.style.boxShadow = active ? '0 0 0 2px white, 0 0 0 4px #171717' : 'none';
-      btn.style.transform = active ? 'scale(1.15)' : 'scale(1)';
+      btn.classList.toggle('border-white', active);
+      btn.style.transform = active ? 'scale(1.1)' : 'scale(1)';
     });
   }
 

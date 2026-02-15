@@ -27,135 +27,71 @@
         .chevron.collapsed { transform: rotate(-90deg); }
     </style>
 </head>
-<body class="no-select flex flex-col h-screen w-screen">
+<body class="no-select flex flex-col md:flex-row h-screen w-screen bg-black">
 
-    <!-- Main Content Area: Canvas + Sidebar -->
-    <div class="flex-1 flex flex-col md:flex-row min-h-0 relative">
+    <!-- Left/Main Area: Canvas + Toolstrip -->
+    <div class="flex-1 flex flex-col min-h-0 relative">
         
         <!-- Canvas Container -->
-        <div id="canvas-container" class="flex-1 relative bg-black overflow-hidden order-1 md:order-1">
+        <div id="canvas-container" class="flex-1 relative bg-black overflow-hidden">
             <canvas id="simulation-canvas" class="absolute inset-0"></canvas>
             
             <!-- Tool Indicator (Floating overlay inside canvas area) -->
-            <div id="tool-indicator" class="hidden absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900/80 backdrop-blur-md border border-neutral-700 pointer-events-none">
+            <div id="tool-indicator" class="hidden absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900/80 backdrop-blur-md border border-neutral-700 pointer-events-none z-30">
                 <span class="indicator-dot w-3 h-3 rounded-full animate-pulse"></span>
                 <span class="indicator-text text-sm text-neutral-300"></span>
             </div>
             
             <!-- Stats (Floating overlay) -->
-            <div id="stats-panel" class="absolute top-4 right-4 text-neutral-500 text-xs font-mono text-right pointer-events-none"></div>
+            <div id="stats-panel" class="absolute top-4 right-4 text-neutral-500 text-[10px] md:text-xs font-mono text-right pointer-events-none"></div>
         </div>
 
-        <!-- Sidebar / Global Controls -->
-        <div class="w-full md:w-72 bg-neutral-900 border-b md:border-b-0 md:border-l border-neutral-800 flex flex-col gap-4 md:gap-6 p-3 md:p-4 overflow-y-auto order-2 md:order-2 shrink-0 z-10 shadow-xl max-h-[50vh] md:max-h-none">
+        <!-- Bottom Toolstrip: Pinned directly under canvas -->
+        <div id="main-toolbar" class="shrink-0 bg-neutral-900 border-t border-neutral-800 p-1.5 md:p-3 z-20 shadow-2xl flex flex-col md:flex-row items-center justify-center gap-2 md:gap-8 overflow-x-visible">
             
-            <!-- Branding / Status (Hidden on mobile if space is tight) -->
-            <div class="hidden md:block">
-                <h1 class="text-lg font-bold text-neutral-200 tracking-tight flex items-center gap-2">
-                    <span class="text-violet-500 text-xl">❖</span> Visco-City
-                </h1>
-                <p class="text-xs text-neutral-500 mt-1">Physics Sandbox Environment</p>
-            </div>
-
-            <!-- Global Environment -->
-            <div class="space-y-3 section-container" id="section-environment">
-                <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
-                    <span>Environment</span>
-                    <span class="chevron">▼</span>
-                </button>
+            <!-- Tool Selection -->
+            <div class="flex items-center gap-1.5 md:gap-4 w-full md:w-auto justify-between md:justify-start">
+                <!-- Group: Manipulation -->
+                <div class="tool-group flex gap-1 bg-neutral-800/40 p-1 rounded-lg" id="group-manipulation"></div>
+                <!-- Group: Props -->
+                <div class="tool-group flex gap-1 bg-neutral-800/40 p-1 rounded-lg" id="group-props"></div>
                 
-                <div class="section-content space-y-3">
-                    <div class="bg-neutral-800/50 rounded-lg p-3 space-y-3 border border-neutral-800">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs text-neutral-400">Ambient Temp</label>
-                        <span id="val-ambient" class="text-xs font-mono text-violet-400">0.00</span>
+                <div class="w-px h-6 bg-neutral-700 mx-1 md:hidden"></div>
+                
+                <!-- Color Picker (Condensed for mobile) -->
+                <div class="relative flex items-center" id="color-picker-container">
+                    <button id="active-color-btn" class="w-9 h-9 md:w-10 md:h-10 rounded-full border-2 border-white shadow-lg transition-transform active:scale-90"></button>
+                    <!-- Palette Dropup -->
+                    <div id="color-palette" class="hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-2 p-2 bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl flex gap-2 z-50">
+                        <div id="color-bar" class="flex items-center gap-2"></div>
                     </div>
-                    <input id="slider-ambient" type="range" min="0" max="1" step="0.01" class="w-full h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer">
-                </div>
-
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="btn-freeze" class="px-3 py-2 rounded-lg font-medium text-xs bg-cyan-950/30 text-cyan-400 border border-cyan-900/50 hover:bg-cyan-900/50 transition-all">🧊 Freeze All</button>
-                    <button id="btn-melt" class="px-3 py-2 rounded-lg font-medium text-xs bg-orange-950/30 text-orange-400 border border-orange-900/50 hover:bg-orange-900/50 transition-all">🔥 Melt All</button>
                 </div>
             </div>
 
-            <!-- View & Sim Options -->
-            <div class="space-y-3 section-container" id="section-simulation">
-                <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
-                    <span>Simulation</span>
-                    <span class="chevron">▼</span>
-                </button>
+            <div class="w-px h-8 bg-neutral-800 hidden md:block"></div>
 
-                <div class="section-content space-y-3">
-                    <div class="grid grid-cols-2 gap-2">
-                    <button id="btn-toggle-particles" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700 hover:bg-neutral-700">○ Contiguous</button>
-                    <button id="btn-toggle-heatmap" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700 hover:bg-neutral-700">🌡️ Heat Map</button>
-                </div>
-                
-                <button id="btn-pause" class="w-full px-3 py-2 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700 hover:bg-neutral-700 transition-all flex items-center justify-center gap-2">
-                    ⏸ Pause Simulation
-                </button>
-            </div>
-
-            <!-- Reset Actions -->
-            <div class="space-y-3 md:mt-auto pt-2 md:pt-4 border-t border-neutral-800 section-container" id="section-danger">
-                <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
-                    <span>Danger Zone</span>
-                    <span class="chevron">▼</span>
-                </button>
-
-                <div class="section-content space-y-3">
-                    <div class="grid grid-cols-2 gap-2">
-                    <button id="btn-clear-substance" class="px-3 py-2 rounded-lg text-xs text-red-400 bg-red-950/20 border border-red-900/30 hover:bg-red-900/40 transition-all">Clear Matter</button>
-                    <button id="btn-clear-props" class="px-3 py-2 rounded-lg text-xs text-orange-400 bg-orange-950/20 border border-orange-900/30 hover:bg-orange-900/40 transition-all">Clear Props</button>
-                </div>
-                    <button id="btn-settings" class="w-full px-3 py-2 rounded-lg text-xs text-neutral-400 bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 transition-all">⚙️ Advanced Physics Settings</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Bottom Toolbar: Tools & Brush -->
-    <div class="shrink-0 bg-neutral-900 border-t border-neutral-800 p-2 md:p-4 z-20 shadow-2xl flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 overflow-x-auto">
-        
-        <!-- Tool Selection -->
-        <div class="flex flex-wrap justify-center gap-4">
-            <!-- Group: Manipulation -->
-            <div class="tool-group" id="group-manipulation"></div>
-            <!-- Group: Props -->
-            <div class="tool-group" id="group-props"></div>
-        </div>
-
-        <div class="w-px h-8 bg-neutral-800 hidden md:block"></div>
-
-        <!-- Brush Controls -->
-        <div class="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-            
-            <!-- Sliders -->
-            <div class="flex gap-4 w-full md:w-auto justify-center">
+            <!-- Brush Controls -->
+            <div class="flex items-center gap-3 md:gap-6 w-full md:w-auto">
                 <!-- Size -->
-                <div class="flex flex-col gap-1 w-24">
-                    <div class="flex justify-between text-[10px] text-neutral-500 font-bold uppercase">
+                <div class="flex flex-col gap-0.5 flex-1 md:w-24 min-w-0">
+                    <div class="flex justify-between text-[9px] md:text-[10px] text-neutral-500 font-bold uppercase">
                         <span>Size</span>
                         <span id="display-brush-size">30</span>
                     </div>
-                    <input id="brush-size-quick" type="range" min="10" max="80" step="1" class="h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer">
+                    <input id="brush-size-quick" type="range" min="10" max="80" step="1" class="h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer w-full">
                 </div>
 
                 <!-- Temp -->
-                <div class="flex flex-col gap-1 w-32 relative group">
-                    <div class="flex justify-between text-[10px] text-neutral-500 font-bold uppercase">
+                <div class="flex flex-col gap-0.5 flex-1 md:w-32 min-w-0 relative group">
+                    <div class="flex justify-between text-[9px] md:text-[10px] text-neutral-500 font-bold uppercase">
                         <span>Temp</span>
                         <span id="display-brush-temp">0.40</span>
                     </div>
                     <div class="relative h-1.5 w-full">
                         <input id="brush-temp-quick" type="range" min="0" max="1" step="0.01" class="absolute w-full h-full bg-neutral-700 rounded-lg appearance-none cursor-pointer z-10 opacity-0 md:opacity-100">
-                         <!-- Custom track for nice visuals -->
                         <div class="absolute inset-0 rounded-lg overflow-hidden pointer-events-none bg-neutral-700">
                              <div id="temp-track-fill" class="h-full w-0 bg-neutral-500 transition-all duration-75"></div>
                         </div>
-                        
-                        <!-- Threshold Markers -->
                         <div class="absolute top-2 left-0 w-full h-2 pointer-events-none opacity-50">
                             <div class="absolute top-0 w-0.5 h-1.5 bg-cyan-400 rounded-full shadow-[0_0_4px_cyan]" style="left: 30%"></div>
                             <div class="absolute top-0 w-0.5 h-1.5 bg-orange-400 rounded-full shadow-[0_0_4px_orange]" style="left: 55%"></div>
@@ -164,11 +100,71 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <div class="w-px h-8 bg-neutral-800 hidden md:block"></div>
+    <!-- Sidebar / Secondary Controls -->
+    <div id="sidebar" class="w-full md:w-72 bg-neutral-900 border-t md:border-t-0 md:border-l border-neutral-800 flex flex-col gap-4 p-3 md:p-4 overflow-y-auto shrink-0 z-10 max-h-[40vh] md:max-h-none">
+        
+        <!-- Branding (Desktop only) -->
+        <div class="hidden md:block">
+            <h1 class="text-lg font-bold text-neutral-200 tracking-tight flex items-center gap-2">
+                <span class="text-violet-500 text-xl">❖</span> Visco-City
+            </h1>
+            <p class="text-xs text-neutral-500 mt-1">Substance Simulator</p>
+        </div>
 
-            <!-- Colors -->
-            <div id="color-bar" class="flex items-center gap-1.5"></div>
+        <!-- Global Environment -->
+        <div class="space-y-3 section-container" id="section-environment">
+            <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
+                <span>Environment</span>
+                <span class="chevron">▼</span>
+            </button>
+            <div class="section-content space-y-3">
+                <div class="bg-neutral-800/50 rounded-lg p-3 space-y-3 border border-neutral-800">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs text-neutral-400">Ambient Temp</label>
+                        <span id="val-ambient" class="text-xs font-mono text-violet-400">0.00</span>
+                    </div>
+                    <input id="slider-ambient" type="range" min="0" max="1" step="0.01" class="w-full h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-freeze" class="px-3 py-2 rounded-lg font-medium text-xs bg-cyan-950/30 text-cyan-400 border border-cyan-900/50 hover:bg-cyan-900/50">🧊 Freeze</button>
+                    <button id="btn-melt" class="px-3 py-2 rounded-lg font-medium text-xs bg-orange-950/30 text-orange-400 border border-orange-900/50 hover:bg-orange-900/50">🔥 Melt</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- View & Sim Options -->
+        <div class="space-y-3 section-container" id="section-simulation">
+            <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
+                <span>Simulation</span>
+                <span class="chevron">▼</span>
+            </button>
+            <div class="section-content space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-toggle-particles" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">○ View</button>
+                    <button id="btn-toggle-heatmap" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">🌡️ Heat</button>
+                </div>
+                <button id="btn-pause" class="w-full px-3 py-2 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700 transition-all flex items-center justify-center gap-2">
+                    ⏸ Pause
+                </button>
+            </div>
+        </div>
+
+        <!-- Reset Actions -->
+        <div class="space-y-3 md:mt-auto pt-2 md:pt-4 border-t border-neutral-800 section-container" id="section-danger">
+            <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
+                <span>Danger Zone</span>
+                <span class="chevron">▼</span>
+            </button>
+            <div class="section-content space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-clear-substance" class="px-3 py-2 rounded-lg text-xs text-red-400 bg-red-950/20 border border-red-900/30 hover:bg-red-900/40">Clear Matter</button>
+                    <button id="btn-clear-props" class="px-3 py-2 rounded-lg text-xs text-orange-400 bg-orange-950/20 border border-orange-900/30 hover:bg-orange-900/40">Clear Props</button>
+                </div>
+                <button id="btn-settings" class="w-full px-3 py-2 rounded-lg text-xs text-neutral-400 bg-neutral-800 border border-neutral-700 hover:bg-neutral-700">⚙️ Settings</button>
+            </div>
         </div>
     </div>
 
