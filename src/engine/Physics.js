@@ -66,23 +66,28 @@ export class PhysicsEngine {
       const isGas = p1.temperature >= s.liquidToGasThreshold;
       const avgRelY = neighbors > 0 ? sumRelY / neighbors : 0;
       
-      // Gas is less efficient at insulating itself than solids/liquids
-      let insulationPower = isGas ? 0.75 : 1.8;
+      // Gas has high insulation power to resist edge collapse
+      let insulationPower = isGas ? 3.5 : 1.8;
       let insulationFactor = 1 + (neighbors * insulationPower);
 
-      // Diffuse Condensation: 
-      // 1. If neighbors are mostly above (avgRelY < -2), p1 is at the bottom of the cloud.
-      // 2. Reduce insulation for those particles to let them cool and "rain".
-      if (isGas && avgRelY < -2) {
-        const verticalExposure = Math.min(1.5, Math.abs(avgRelY) / 12);
-        insulationFactor /= (1 + verticalExposure);
+      // Enforce minimum insulation for gas to prevent edge cascades
+      if (isGas) {
+        insulationFactor = Math.max(insulationFactor, 12);
+      }
+
+      // Gentle vertical bias: particles at bottom of cloud have slightly less insulation
+      if (isGas && avgRelY < -3) {
+        const verticalExposure = Math.min(0.8, Math.abs(avgRelY) / 20);
+        insulationFactor /= (1 + verticalExposure * 0.5);
       }
 
       let effectiveReturnSpeed = s.tempReturnSpeed / insulationFactor;
 
-      // Stochastic fluctuation to prevent uniform outside-in collapse for gas
+      // Strong stochastic variation for truly diffuse, random condensation
       if (isGas) {
-        effectiveReturnSpeed *= (0.7 + Math.random() * 0.6);
+        // Each particle gets a random cooling multiplier between 0.1x and 6x
+        // This creates discrete, scattered condensation points rather than cascades
+        effectiveReturnSpeed *= (0.1 + Math.random() * 5.9);
       }
 
       if (p1.temperature > s.ambientTemperature) {
