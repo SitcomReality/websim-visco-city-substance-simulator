@@ -67,22 +67,12 @@ export class Renderer {
       ctx.stroke();
     }
     
-    // Power Wheels
+    // Power Wheels (no tower — spokes only)
     for (const wheel of state.wheels) {
       const { pos, angle } = wheel;
       const spokeLength = 100;
-      const towerWidth = 20;
       
-      // Draw Tower (tall and thin)
-      ctx.fillStyle = '#1a1a24';
-      ctx.strokeStyle = '#2a2a3a';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.rect(pos.x - towerWidth/2, pos.y, towerWidth, state.canvas.height - pos.y);
-      ctx.fill();
-      ctx.stroke();
-      
-      // Draw spokes
+      // Draw spokes and hub centered at wheel.pos
       ctx.save();
       ctx.translate(pos.x, pos.y);
       ctx.rotate(angle);
@@ -106,7 +96,7 @@ export class Renderer {
         ctx.rotate(Math.PI / 2);
       }
       
-      // Center Axis
+      // Center Axis / Hub
       const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 15);
       grad.addColorStop(0, '#8888aa');
       grad.addColorStop(1, '#222233');
