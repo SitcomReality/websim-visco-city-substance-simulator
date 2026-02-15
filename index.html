@@ -27,9 +27,18 @@
                 <div id="tool-bar" class="flex items-center gap-2 rounded-xl bg-neutral-900/80 backdrop-blur-md p-2 shadow-xl border border-neutral-800">
                     <!-- Tool buttons injected here -->
                 </div>
-                <div class="flex flex-col items-center justify-center gap-1 rounded-xl bg-neutral-900/80 backdrop-blur-md px-3 py-2 shadow-xl border border-neutral-800">
+                <div class="flex items-center gap-2">
+                  <div class="flex flex-col items-center justify-center gap-1 rounded-xl bg-neutral-900/80 backdrop-blur-md px-3 py-2 shadow-xl border border-neutral-800">
                     <span class="text-[10px] text-neutral-500 font-bold uppercase">Size</span>
                     <input id="brush-size-quick" type="range" min="10" max="80" step="1" class="w-20 h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer">
+                  </div>
+                  <div class="flex flex-col items-center justify-center gap-1 rounded-xl bg-neutral-900/80 backdrop-blur-md px-3 py-2 shadow-xl border border-neutral-800">
+                    <span class="text-[10px] text-neutral-500 font-bold uppercase">Temp</span>
+                    <div class="flex items-center gap-2">
+                      <input id="brush-temp-quick" type="range" min="0" max="1" step="0.01" class="w-24 h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer">
+                      <span id="brush-temp-val" class="text-[11px] text-neutral-300 w-8 text-right">0.40</span>
+                    </div>
+                  </div>
                 </div>
             </div>
             <div id="color-bar" class="flex items-center gap-2 rounded-xl bg-neutral-900/80 backdrop-blur-md p-2 shadow-xl border border-neutral-800">

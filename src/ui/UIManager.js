@@ -29,9 +29,10 @@ export class UIManager {
   }
 
   initQuickBrush() {
-    const slider = document.getElementById('brush-size-quick');
-    slider.value = state.settings.brushSize;
-    slider.oninput = (e) => {
+    // Brush size quick control
+    const sizeSlider = document.getElementById('brush-size-quick');
+    sizeSlider.value = state.settings.brushSize;
+    sizeSlider.oninput = (e) => {
       const val = parseFloat(e.target.value);
       state.settings.brushSize = val;
       // Sync with settings modal slider if it's open or exists
@@ -39,6 +40,22 @@ export class UIManager {
       if (modalSlider) modalSlider.value = val;
       const modalValDisplay = document.getElementById('val-brushSize');
       if (modalValDisplay) modalValDisplay.innerText = val.toFixed(0);
+    };
+
+    // Brush temperature quick control
+    const tempSlider = document.getElementById('brush-temp-quick');
+    const tempVal = document.getElementById('brush-temp-val');
+    tempSlider.value = state.settings.brushTemperature;
+    tempVal.innerText = state.settings.brushTemperature.toFixed(2);
+    tempSlider.oninput = (e) => {
+      const val = parseFloat(e.target.value);
+      state.settings.brushTemperature = val;
+      tempVal.innerText = val.toFixed(2);
+      // Sync with settings modal slider if it's open or exists
+      const modalSlider = document.getElementById('input-brushTemperature');
+      if (modalSlider) modalSlider.value = val;
+      const modalValDisplay = document.getElementById('val-brushTemperature');
+      if (modalValDisplay) modalValDisplay.innerText = val.toFixed(2);
     };
   }
 
