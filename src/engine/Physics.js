@@ -23,13 +23,20 @@ export class PhysicsEngine {
     }
 
     // 2. Dynamic Spring Management (Temperature-based bonding)
-    // Remove springs where particles are too hot
+    // Remove springs where particles are too hot or stretched beyond snapping point
     state.springs = state.springs.filter(spring => {
       const p1 = particles[spring.p1];
       const p2 = particles[spring.p2];
       if (!p1 || !p2) return false;
+      
+      const d = dist(p1.pos, p2.pos);
       const avgTemp = (p1.temperature + p2.temperature) / 2;
-      return avgTemp < s.softToLiquidThreshold;
+      
+      // Snap if too hot OR too stretched
+      const tooHot = avgTemp >= s.softToLiquidThreshold;
+      const tooStretched = d > spring.restLength * s.springSnapLimit;
+      
+      return !tooHot && !tooStretched;
     });
 
     // Create springs between cold particles that are close

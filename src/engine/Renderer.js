@@ -93,6 +93,37 @@ export class Renderer {
   drawContiguous() {
     const { ctx } = state;
     ctx.globalCompositeOperation = 'lighter';
+
+    // Draw bridge connections to ensure visual contiguity
+    ctx.lineCap = 'round';
+    for (const spring of state.springs) {
+      const p1 = state.particles[spring.p1];
+      const p2 = state.particles[spring.p2];
+      if (!p1 || !p2) continue;
+
+      const d = dist(p1.pos, p2.pos);
+      const avgTemp = (p1.temperature + p2.temperature) / 2;
+      const color = COLORS[parseInt(p1.color)];
+      
+      // Bridge thickness thins as it stretches
+      const baseSize = 24 + avgTemp * 8;
+      const thickness = baseSize * Math.max(0.1, 1 - (d / (spring.restLength * state.settings.springSnapLimit)));
+      const alpha = 0.5 * (1 - avgTemp * 0.4);
+
+      ctx.lineWidth = thickness;
+      if (state.showHeatMap) {
+        ctx.strokeStyle = `hsla(${avgTemp * 50}, 100%, ${55 + avgTemp * 15}%, ${alpha})`;
+      } else {
+        ctx.strokeStyle = `hsla(${color.h + avgTemp * 30}, ${color.s}%, ${color.l + 10}%, ${alpha})`;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(p1.pos.x, p1.pos.y);
+      ctx.lineTo(p2.pos.x, p2.pos.y);
+      ctx.stroke();
+    }
+
+    // Draw main particle glows
     for (const p of state.particles) {
       const size = 28 + p.temperature * 12;
       const grad = ctx.createRadialGradient(p.pos.x, p.pos.y, 0, p.pos.x, p.pos.y, size);
