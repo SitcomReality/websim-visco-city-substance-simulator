@@ -82,7 +82,7 @@ export class Renderer {
       const size = lerp(state.settings.particleBaseSize, 4, p.temperature);
       const color = COLORS[parseInt(p.color)];
       if (state.showHeatMap) {
-        ctx.fillStyle = tempToHeatColor(p.temperature + 0.2);
+        ctx.fillStyle = tempToHeatColor(p.temperature + 0.2, 1);
       } else {
         ctx.fillStyle = `hsl(${color.h}, ${color.s}%, ${Math.min(100, color.l + 25 + p.temperature * 20)}%)`;
       }
@@ -120,7 +120,7 @@ export class Renderer {
         // Draw stretchy connection
         const grad = ctx.createLinearGradient(p1.pos.x, p1.pos.y, p2.pos.x, p2.pos.y);
         if (state.showHeatMap) {
-          const heatColor = `hsla(${avgTemp * 50}, 100%, ${55 + avgTemp * 15}%, ${0.6 * stretchFactor})`;
+          const heatColor = tempToHeatColor(avgTemp, 0.6 * stretchFactor);
           grad.addColorStop(0, heatColor);
           grad.addColorStop(0.5, heatColor);
           grad.addColorStop(1, heatColor);
@@ -149,7 +149,7 @@ export class Renderer {
       const alpha = isGas ? 0.4 : 0.85;
       
       if (state.showHeatMap) {
-        grad.addColorStop(0, `hsla(${p.temperature * 50}, 100%, ${55 + p.temperature * 15}%, ${alpha})`);
+        grad.addColorStop(0, tempToHeatColor(p.temperature, alpha));
         grad.addColorStop(1, 'transparent');
       } else {
         grad.addColorStop(0, `hsla(${color.h + p.temperature*30}, ${color.s}%, ${color.l + 10}%, ${alpha})`);
