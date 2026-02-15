@@ -1,6 +1,6 @@
 import { state } from 'state';
 import { COLORS } from 'constants';
-import { lerp, tempToHeatColor } from 'math';
+import { lerp, tempToHeatColor, dist } from 'math';
 
 export class Renderer {
   constructor() {
