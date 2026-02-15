@@ -144,9 +144,8 @@ export class PhysicsEngine {
         p.force.y -= s.gravity * p.mass * buoyancyFactor;
       } else {
         // Solid, Sludge, and Liquid: fall at the same speed (consistent gravity).
-        // Mass variation here only affects collision momentum, not fall velocity.
-        const effectiveMass = p.temperature < s.solidToSoftThreshold ? p.mass * 1.5 : p.mass;
-        p.force.y += s.gravity * effectiveMass;
+        // We use p.mass directly so acceleration (force/mass) is always exactly s.gravity.
+        p.force.y += s.gravity * p.mass;
       }
       
       const smoothing = p.temperature * 0.3;
@@ -201,9 +200,10 @@ export class PhysicsEngine {
       p.vel.x += p.force.x / p.mass;
       p.vel.y += p.force.y / p.mass;
       
-      const tempFactor = 1 + p.temperature * 1.5;
-      p.vel.x *= s.damping / (tempFactor * 0.5 + 0.5);
-      p.vel.y *= s.damping / (tempFactor * 0.5 + 0.5);
+      // Uniform damping for all phases to ensure consistent terminal velocity for a given gravity.
+      // Thermal buoyancy handles sorting in pools, not acceleration discrepancy.
+      p.vel.x *= s.damping;
+      p.vel.y *= s.damping;
       
       const speed = Math.sqrt(p.vel.x**2 + p.vel.y**2);
       if (speed > s.maxVelocity) {
