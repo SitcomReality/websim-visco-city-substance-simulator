@@ -23,8 +23,14 @@
     <div id="ui-root">
         <!-- Top Left: Tools -->
         <div class="fixed top-4 left-4 flex flex-col gap-3">
-            <div id="tool-bar" class="flex items-center gap-2 rounded-xl bg-neutral-900/80 backdrop-blur-md p-2 shadow-xl border border-neutral-800">
-                <!-- Tool buttons injected here -->
+            <div class="flex items-stretch gap-2">
+                <div id="tool-bar" class="flex items-center gap-2 rounded-xl bg-neutral-900/80 backdrop-blur-md p-2 shadow-xl border border-neutral-800">
+                    <!-- Tool buttons injected here -->
+                </div>
+                <div class="flex flex-col items-center justify-center gap-1 rounded-xl bg-neutral-900/80 backdrop-blur-md px-3 py-2 shadow-xl border border-neutral-800">
+                    <span class="text-[10px] text-neutral-500 font-bold uppercase">Size</span>
+                    <input id="brush-size-quick" type="range" min="10" max="80" step="1" class="w-20 h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer">
+                </div>
             </div>
             <div id="color-bar" class="flex items-center gap-2 rounded-xl bg-neutral-900/80 backdrop-blur-md p-2 shadow-xl border border-neutral-800">
                 <!-- Color buttons injected here -->

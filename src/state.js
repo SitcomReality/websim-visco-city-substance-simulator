@@ -16,7 +16,7 @@ export const state = {
   colorIndex: 0,
   
   mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false },
-  draggedParticleIndex: null,
+  draggedParticles: [], // Array of { index, offsetX, offsetY }
   
   canvas: null,
   ctx: null,

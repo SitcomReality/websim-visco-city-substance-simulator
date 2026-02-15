@@ -32,7 +32,7 @@ export class InputHandler {
 
     window.addEventListener('mouseup', () => {
       state.mouse.pressed = false;
-      state.draggedParticleIndex = null;
+      state.draggedParticles = [];
     });
 
     // Touch
@@ -51,20 +51,41 @@ export class InputHandler {
 
     canvas.addEventListener('touchend', () => {
       state.mouse.pressed = false;
-      state.draggedParticleIndex = null;
+      state.draggedParticles = [];
     });
   }
 
   processStartAction() {
-    const { tool, mouse, particles } = state;
+    const { tool, mouse, particles, settings } = state;
     if (tool === 'grab') {
-      let nearest = -1;
-      let minDist = 50;
+      state.draggedParticles = [];
       particles.forEach((p, idx) => {
         const d = dist(mouse, p.pos);
-        if (d < minDist) { minDist = d; nearest = idx; }
+        if (d < settings.brushSize) {
+          state.draggedParticles.push({
+            index: idx,
+            offsetX: p.pos.x - mouse.x,
+            offsetY: p.pos.y - mouse.y
+          });
+        }
       });
-      if (nearest >= 0) state.draggedParticleIndex = nearest;
+      
+      // Fallback: grab nearest if nothing in brush range
+      if (state.draggedParticles.length === 0) {
+        let nearest = -1;
+        let minDist = 50;
+        particles.forEach((p, idx) => {
+          const d = dist(mouse, p.pos);
+          if (d < minDist) { minDist = d; nearest = idx; }
+        });
+        if (nearest >= 0) {
+          state.draggedParticles.push({
+            index: nearest,
+            offsetX: particles[nearest].pos.x - mouse.x,
+            offsetY: particles[nearest].pos.y - mouse.y
+          });
+        }
+      }
     } else if (tool === 'wall') {
       this.addWall(mouse.x, mouse.y);
     }
@@ -72,12 +93,16 @@ export class InputHandler {
 
   processAction() {
     const { tool, mouse, settings } = state;
-    if (tool === 'grab' && state.draggedParticleIndex !== null) {
-      const p = state.particles[state.draggedParticleIndex];
-      p.pos.x = mouse.x;
-      p.pos.y = mouse.y;
-      p.vel.x = (mouse.x - mouse.lastX) * 0.5;
-      p.vel.y = (mouse.y - mouse.lastY) * 0.5;
+    if (tool === 'grab' && state.draggedParticles.length > 0) {
+      state.draggedParticles.forEach(dp => {
+        const p = state.particles[dp.index];
+        if (!p) return;
+        p.pos.x = mouse.x + dp.offsetX;
+        p.pos.y = mouse.y + dp.offsetY;
+        // Apply mouse delta as velocity to give it "throw" feel
+        p.vel.x = (mouse.x - mouse.lastX) * 0.6;
+        p.vel.y = (mouse.y - mouse.lastY) * 0.6;
+      });
     } else if (tool === 'add') {
       this.addParticles(mouse.x, mouse.y);
     } else if (tool === 'erase') {

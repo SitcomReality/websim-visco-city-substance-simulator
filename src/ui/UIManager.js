@@ -4,6 +4,7 @@ import { COLORS, TOOLS, DEFAULT_SETTINGS } from 'constants';
 export class UIManager {
   constructor() {
     this.initTools();
+    this.initQuickBrush();
     this.initColors();
     this.initSettings();
     this.initButtons();
@@ -27,8 +28,21 @@ export class UIManager {
     this.updateToolUI();
   }
 
+  initQuickBrush() {
+    const slider = document.getElementById('brush-size-quick');
+    slider.value = state.settings.brushSize;
+    slider.oninput = (e) => {
+      const val = parseFloat(e.target.value);
+      state.settings.brushSize = val;
+      // Sync with settings modal slider if it's open or exists
+      const modalSlider = document.getElementById('input-brushSize');
+      if (modalSlider) modalSlider.value = val;
+      const modalValDisplay = document.getElementById('val-brushSize');
+      if (modalValDisplay) modalValDisplay.innerText = val.toFixed(0);
+    };
+  }
+
   updateToolUI() {
-    document.querySelectorAll('.tool-btn').forEach(btn => {
       const active = btn.dataset.id === state.tool;
       btn.classList.toggle('bg-violet-600', active);
       btn.classList.toggle('text-white', active);
@@ -139,6 +153,10 @@ export class UIManager {
         const val = parseFloat(e.target.value);
         state.settings[key] = val;
         valDisplay.innerText = val.toFixed(key.toLowerCase().includes('rate') ? 3 : 2);
+        // Sync quick brush if this is the brush size setting
+        if (key === 'brushSize') {
+          document.getElementById('brush-size-quick').value = val;
+        }
       };
     });
   }
