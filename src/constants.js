@@ -34,7 +34,7 @@ export const TOOLS = [
   { id: 'erase_props', icon: '/icons/trash.png', label: 'Erase Props' },
   { id: 'heat', icon: '/icons/fire_red_orange.png', label: 'Heat' },
   { id: 'cool', icon: '/icons/crystal_blue.png', label: 'Cool' },
-  { id: 'grab', icon: '/icons/head_mischief_demon.png', label: 'Grab' },
+  { id: 'grab', icon: '/icons/cursor_gold.png', label: 'Grab' },
   { id: 'wall', icon: '/icons/diamond_green.png', label: 'Wall' },
   { id: 'heater', icon: '/icons/coil_red.png', label: 'Heater' },
   { id: 'cooler', icon: '/icons/coil_blue.png', label: 'Cooler' },
