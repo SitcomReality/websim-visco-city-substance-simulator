@@ -34,28 +34,37 @@ export class PhysicsEngine {
 
     // Create springs between cold particles that are close
     // Only check occasionally for performance and limit bond density
-    if (Math.random() < 0.2) {
-      for (let i = 0; i < particles.length; i += 2) { // Optimized step
+    if (Math.random() < 0.08) { // Reduced from 0.2 to be less aggressive
+      for (let i = 0; i < particles.length; i += 3) { // More aggressive stepping
         const p1 = particles[i];
         if (p1.temperature > s.solidToSoftThreshold) continue;
+        
+        // Only bond if particle is relatively stable (not moving too fast)
+        const p1Speed = Math.sqrt(p1.vel.x**2 + p1.vel.y**2);
+        if (p1Speed > s.maxVelocity * 0.3) continue;
         
         // Count existing springs for p1 to prevent over-stiffening
         let bondCount = 0;
         for(const sp of state.springs) if(sp.p1 === i || sp.p2 === i) bondCount++;
-        if (bondCount > 6) continue;
+        if (bondCount > 4) continue; // Reduced from 6 to 4
 
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
           if (p2.temperature > s.solidToSoftThreshold) continue;
           
+          // Only bond if second particle is also stable
+          const p2Speed = Math.sqrt(p2.vel.x**2 + p2.vel.y**2);
+          if (p2Speed > s.maxVelocity * 0.3) continue;
+          
           const d = dist(p1.pos, p2.pos);
-          if (d < s.particleSpacing * 1.5 && d > 0) {
+          // Prevent too-close bonds and ensure reasonable spacing
+          if (d < s.particleSpacing * 1.3 && d > s.particleSpacing * 0.6) {
             const exists = state.springs.some(sp => (sp.p1 === i && sp.p2 === j) || (sp.p1 === j && sp.p2 === i));
             if (!exists) {
-              // Ensure restLength isn't too small to prevent "singularities"
-              const rest = Math.max(d, s.particleSpacing * 0.9);
+              // Use actual distance as rest length (not a minimum) to prevent stress
+              const rest = d * 1.02; // Small safety margin
               state.springs.push({ p1: i, p2: j, restLength: rest, stiffness: s.springStiffness });
-              if (++bondCount > 6) break;
+              if (++bondCount > 4) break;
             }
           }
         }
