@@ -55,41 +55,47 @@ export class PhysicsEngine {
         }
       }
 
+      // Phase Check
+      const isGas = p1.temperature >= s.liquidToGasThreshold;
+
       // Heat Sharing: Blend towards local average temperature
       if (neighbors > 0) {
         const avgLocalTemp = sumTemp / neighbors;
-        const heatExchangeRate = 0.04; // How quickly particles equalize with neighbors
+        // Gas conducts heat poorly (isolating particles), preventing "collapse waves" from edges.
+        // Solids/Liquids conduct well, equalizing clumps.
+        const heatExchangeRate = isGas ? 0.001 : 0.08; 
         p1.temperature = lerp(p1.temperature, avgLocalTemp, heatExchangeRate);
       }
 
       // Insulation & Phase Dynamics
-      const isGas = p1.temperature >= s.liquidToGasThreshold;
-      const avgRelY = neighbors > 0 ? sumRelY / neighbors : 0;
+      let effectiveReturnSpeed;
       
-      // Gas has high insulation power to resist edge collapse
-      let insulationPower = isGas ? 3.5 : 1.8;
-      let insulationFactor = 1 + (neighbors * insulationPower);
-
-      // Enforce minimum insulation for gas to prevent edge cascades
       if (isGas) {
-        insulationFactor = Math.max(insulationFactor, 12);
+        // GAS DYNAMICS:
+        // Instead of density-based cooling (which kills edges), use stochastic "rain" logic.
+        // 1. Base cooling is extremely slow (clouds linger).
+        // 2. Random chance to precipitate (drop temp) regardless of position.
+        
+        // Base preservation (clouds stay hot)
+        effectiveReturnSpeed = s.tempReturnSpeed * 0.05;
+
+        // Random Precipitation Event (Rain)
+        // Higher chance if further from ambient, but uniform across the cloud volume.
+        // This creates scattered drizzle instead of edge-in collapse.
+        const rainChance = 0.0015; 
+        if (p1.temperature > s.ambientTemperature && Math.random() < rainChance) {
+          // Sudden temperature drop - forms a droplet
+          p1.temperature -= 0.12; 
+        }
+      } else {
+        // SOLID/LIQUID DYNAMICS:
+        // Use density-based insulation (outside cools/warms first)
+        const insulationPower = 1.8;
+        const insulationFactor = 1 + (neighbors * insulationPower);
+        effectiveReturnSpeed = s.tempReturnSpeed / insulationFactor;
       }
 
-      // Gentle vertical bias: particles at bottom of cloud have slightly less insulation
-      if (isGas && avgRelY < -3) {
-        const verticalExposure = Math.min(0.8, Math.abs(avgRelY) / 20);
-        insulationFactor /= (1 + verticalExposure * 0.5);
-      }
-
-      let effectiveReturnSpeed = s.tempReturnSpeed / insulationFactor;
-
-      // Strong stochastic variation for truly diffuse, random condensation
-      if (isGas) {
-        // Each particle gets a random cooling multiplier between 0.1x and 6x
-        // This creates discrete, scattered condensation points rather than cascades
-        effectiveReturnSpeed *= (0.1 + Math.random() * 5.9);
-      }
-
+      // Apply Cooling/Heating towards Ambient
       if (p1.temperature > s.ambientTemperature) {
         p1.temperature = Math.max(s.ambientTemperature, p1.temperature - effectiveReturnSpeed);
       } else if (p1.temperature < s.ambientTemperature) {
