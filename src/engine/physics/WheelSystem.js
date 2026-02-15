@@ -1,19 +1,35 @@
 import { dist } from 'math';
 
+/**
+ * WheelSystem constants — tune these to adjust responsiveness, max torque,
+ * damping, and power generation without digging into logic.
+ */
+const SPOKE_LENGTH = 100;
+const SPOKE_WIDTH = 12;
+const NUM_SPOKES = 4;
+
+const PARTICLE_TORQUE_SCALE = 0.6;    // scales torque imparted by particle collisions
+const TORQUE_INERTIA = 6000;         // larger -> harder to accelerate wheel
+const BOUNCE_COEFF = 0.25;           // collision bounce applied when impacting spoke
+const FRICTION_COEFF = 0.92;         // friction applied to particle impulse transfer
+const ANGULAR_DAMPING_BASE = 0.985;  // per-frame angular damping base (closer to 1 -> less damping)
+
+const MIN_GENERATION_SPEED = 0.05;   // minimum angular speed before generating power
+const GENERATION_SCALE = 0.03;       // scales how much electricity is produced per angular speed
+
 export class WheelSystem {
   static update(state, dt) {
-    const s = state.settings;
     for (const wheel of state.wheels) {
       // Apply rotation
       wheel.angle += wheel.angularVel * dt;
       
-      // Friction/Damping
-      wheel.angularVel *= Math.pow(0.98, dt);
+      // Friction/Damping (exponential-ish)
+      wheel.angularVel *= Math.pow(ANGULAR_DAMPING_BASE, dt * 60); // normalized per-second feel
       
-      // Generation logic
+      // Generation logic (reduced and thresholded)
       const speed = Math.abs(wheel.angularVel);
-      if (speed > 0.01) {
-        state.electricity += speed * 0.1 * dt;
+      if (speed > MIN_GENERATION_SPEED) {
+        state.electricity += speed * GENERATION_SCALE * dt;
       }
     }
   }
@@ -23,12 +39,8 @@ export class WheelSystem {
     const pRadius = s.particleSpacing * 0.45;
     
     for (const wheel of state.wheels) {
-      const spokeLength = 100;
-      const spokeWidth = 12;
-      const numSpokes = 4;
-      
-      for (let i = 0; i < numSpokes; i++) {
-        const spokeAngle = wheel.angle + (i * Math.PI * 2) / numSpokes;
+      for (let i = 0; i < NUM_SPOKES; i++) {
+        const spokeAngle = wheel.angle + (i * Math.PI * 2) / NUM_SPOKES;
         const dirX = Math.cos(spokeAngle);
         const dirY = Math.sin(spokeAngle);
         
@@ -36,16 +48,16 @@ export class WheelSystem {
         const dx = p.pos.x - wheel.pos.x;
         const dy = p.pos.y - wheel.pos.y;
         
-        let t = (dx * dirX + dy * dirY) / spokeLength;
+        let t = (dx * dirX + dy * dirY) / SPOKE_LENGTH;
         t = Math.max(0, Math.min(1, t));
         
-        const px = wheel.pos.x + t * dirX * spokeLength;
-        const py = wheel.pos.y + t * dirY * spokeLength;
+        const px = wheel.pos.x + t * dirX * SPOKE_LENGTH;
+        const py = wheel.pos.y + t * dirY * SPOKE_LENGTH;
         
         const distDX = p.pos.x - px;
         const distDY = p.pos.y - py;
         const distSq = distDX * distDX + distDY * distDY;
-        const minDist = (spokeWidth * 0.5) + pRadius;
+        const minDist = (SPOKE_WIDTH * 0.5) + pRadius;
         
         if (distSq < minDist * minDist) {
           const d = Math.sqrt(distSq) || 0.001;
@@ -57,7 +69,7 @@ export class WheelSystem {
           p.pos.x += nx * penetration;
           p.pos.y += ny * penetration;
           
-          // Velocity at point of contact on wheel
+          // Velocity at point of contact on wheel (tangential)
           const armX = px - wheel.pos.x;
           const armY = py - wheel.pos.y;
           const wheelVelX = -armY * wheel.angularVel;
@@ -69,22 +81,14 @@ export class WheelSystem {
           const vDotN = relVelX * nx + relVelY * ny;
           
           if (vDotN < 0) {
-            const bounce = 0.3;
-            const friction = 0.9;
+            // Apply reduced bounce/friction to particle
+            const j = -(1 + BOUNCE_COEFF) * vDotN;
+            p.vel.x += nx * j * FRICTION_COEFF;
+            p.vel.y += ny * j * FRICTION_COEFF;
             
-            // Impulse magnitude
-            const j = -(1 + bounce) * vDotN;
-            
-            // Apply to particle
-            p.vel.x += nx * j * friction;
-            p.vel.y += ny * j * friction;
-            
-            // Apply torque to wheel
-            // Torque = r x F. Since we treat particles as having unit mass 
-            // and the wheel as having a fixed inertia...
-            const torque = (armX * (ny * j)) - (armY * (nx * j));
-            const inertia = 2000; // Arbitrary moment of inertia
-            wheel.angularVel += torque / inertia;
+            // Compute torque from impulse (scaled down)
+            const torque = (armX * (ny * j) - armY * (nx * j)) * PARTICLE_TORQUE_SCALE;
+            wheel.angularVel += torque / TORQUE_INERTIA;
           }
         }
       }
