@@ -66,6 +66,60 @@ export class Renderer {
       ctx.lineWidth = 3;
       ctx.stroke();
     }
+    
+    // Power Wheels
+    for (const wheel of state.wheels) {
+      const { pos, angle } = wheel;
+      const spokeLength = 100;
+      const towerWidth = 20;
+      
+      // Draw Tower (tall and thin)
+      ctx.fillStyle = '#1a1a24';
+      ctx.strokeStyle = '#2a2a3a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.rect(pos.x - towerWidth/2, pos.y, towerWidth, state.canvas.height - pos.y);
+      ctx.fill();
+      ctx.stroke();
+      
+      // Draw spokes
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate(angle);
+      
+      ctx.strokeStyle = '#444455';
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(spokeLength, 0);
+        ctx.stroke();
+        
+        // Spoke tip highlight
+        ctx.fillStyle = '#666688';
+        ctx.beginPath();
+        ctx.arc(spokeLength, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.rotate(Math.PI / 2);
+      }
+      
+      // Center Axis
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 15);
+      grad.addColorStop(0, '#8888aa');
+      grad.addColorStop(1, '#222233');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      
+      ctx.restore();
+    }
 
     // Heat brush effects
     for (const effect of state.heatEffects) {

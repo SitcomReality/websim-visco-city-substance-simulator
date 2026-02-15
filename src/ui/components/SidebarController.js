@@ -20,6 +20,17 @@ export class SidebarController {
             <p class="text-xs text-neutral-500 mt-1">Substance Simulator</p>
         </div>
 
+        <!-- Power Counter -->
+        <div class="bg-neutral-800/80 rounded-xl p-3 border border-violet-500/30 shadow-lg mb-2">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <img src="/icons/lightning_blue.png" class="w-6 h-6 object-contain">
+                    <span class="text-[10px] font-bold text-neutral-400 uppercase">Generated Power</span>
+                </div>
+                <span id="power-value" class="text-lg font-mono font-bold text-cyan-400">0</span>
+            </div>
+        </div>
+
         <!-- Global Environment -->
         <div class="space-y-3 section-container" id="section-environment">
             <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
@@ -103,6 +114,13 @@ export class SidebarController {
   }
 
   initEnvironment() {
+    const powerValue = document.getElementById('power-value');
+    const updatePower = () => {
+        powerValue.innerText = Math.floor(state.electricity).toLocaleString();
+        requestAnimationFrame(updatePower);
+    };
+    updatePower();
+
     const ambientSlider = document.getElementById('slider-ambient');
     const ambientVal = document.getElementById('val-ambient');
     ambientSlider.value = state.settings.ambientTemperature;

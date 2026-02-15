@@ -3,6 +3,7 @@ import { SpatialHash } from './physics/SpatialHash.js';
 import { ThermalSystem } from './physics/ThermalSystem.js';
 import { SpringSystem } from './physics/SpringSystem.js';
 import { CollisionSystem } from './physics/CollisionSystem.js';
+import { WheelSystem } from './physics/WheelSystem.js';
 
 /**
  * Main physics engine orchestration. 
@@ -31,8 +32,11 @@ export class PhysicsEngine {
 
     // 3. Spring/Constraint Processor
     SpringSystem.update(state);
+    
+    // 4. Power Wheels logic
+    WheelSystem.update(state, 1.0);
 
-    // 4. Physics Integration with Sub-stepping
+    // 5. Physics Integration with Sub-stepping
     const damping = Math.pow(s.damping, dt);
 
     for (let step = 0; step < subSteps; step++) {
@@ -96,10 +100,13 @@ export class PhysicsEngine {
 
         // Resolve collisions with fixed boundaries and props
         CollisionSystem.resolveStaticCollisions(p, state, dt);
+        
+        // Wheel collisions
+        WheelSystem.resolveCollisions(p, state, dt);
       }
     }
 
-    // 5. Dynamic Particle-Particle Collisions (once per frame for performance)
+    // 6. Dynamic Particle-Particle Collisions (once per frame for performance)
     CollisionSystem.resolveDynamicCollisions(state, this.hash);
 
     // 6. Visual Post-processing

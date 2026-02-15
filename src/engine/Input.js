@@ -75,6 +75,16 @@ export class InputHandler {
 
   processEndAction() {
     const { tool, mouse, drawStart } = state;
+    
+    if (tool === 'wheel') {
+        state.wheels.push({
+            pos: { x: mouse.x, y: mouse.y },
+            angle: 0,
+            angularVel: 0
+        });
+        return;
+    }
+
     if (['wall', 'heater', 'cooler'].includes(tool) && drawStart) {
       const dx = mouse.x - drawStart.x;
       const dy = mouse.y - drawStart.y;
@@ -137,7 +147,7 @@ export class InputHandler {
           });
         }
       }
-    } else if (['wall', 'heater', 'cooler'].includes(tool)) {
+    } else if (['wall', 'heater', 'cooler', 'wheel'].includes(tool)) {
       state.drawStart = { x: mouse.x, y: mouse.y };
     }
   }
@@ -245,6 +255,9 @@ export class InputHandler {
     state.walls = eraseFromArray(state.walls);
     state.heaters = eraseFromArray(state.heaters);
     state.coolers = eraseFromArray(state.coolers);
+    
+    // Erase wheels
+    state.wheels = state.wheels.filter(w => dist(w.pos, {x: mx, y: my}) > brush);
   }
 
   heatParticles(mx, my, isHeating) {

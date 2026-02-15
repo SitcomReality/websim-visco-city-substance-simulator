@@ -20,6 +20,8 @@ export const state = {
   mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false },
   draggedParticles: [], // Array of { index, offsetX, offsetY }
   drawStart: null, // For drawing walls/heaters/coolers
+  wheels: [],
+  electricity: 0,
   
   canvas: null,
   ctx: null,
@@ -35,6 +37,8 @@ export const state = {
     this.walls = [];
     this.heaters = [];
     this.coolers = [];
+    this.wheels = [];
+    this.electricity = 0;
   },
 
   clear() {
