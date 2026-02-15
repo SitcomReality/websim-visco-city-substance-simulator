@@ -248,7 +248,7 @@ export class PhysicsEngine {
       p.force = { x: 0, y: 0 };
     }
 
-    // 7. Collision with Walls
+    // 7. Collision with Walls, Heaters, Coolers
     for (const p of particles) {
       if (p.isFixed) continue;
       const buffer = 5;
@@ -257,28 +257,59 @@ export class PhysicsEngine {
       if (p.pos.y < wallThickness + buffer) { p.pos.y = wallThickness + buffer; p.vel.y *= -0.4; }
       if (p.pos.y > height - wallThickness - buffer) { p.pos.y = height - wallThickness - buffer; p.vel.y *= -0.25; }
 
-      // Custom walls
-      for (const wall of state.walls) {
-        for (let i = 0; i < wall.points.length; i++) {
-          const p1 = wall.points[i];
-          const p2 = wall.points[(i + 1) % wall.points.length];
+      // Helper function for edge collision
+      const handleEdgeCollision = (obj, isHeater, isCooler) => {
+        for (let i = 0; i < obj.points.length; i++) {
+          const p1 = obj.points[i];
+          const p2 = obj.points[(i + 1) % obj.points.length];
           const edge = { x: p2.x - p1.x, y: p2.y - p1.y };
           const edgeLen = Math.sqrt(edge.x**2 + edge.y**2);
           const edgeNorm = { x: -edge.y / edgeLen, y: edge.x / edgeLen };
           const toP = { x: p.pos.x - p1.x, y: p.pos.y - p1.y };
           const dot = toP.x * edgeNorm.x + toP.y * edgeNorm.y;
           
-          if (dot < 12 && dot > -12) {
+          const checkDist = 25;
+          if (Math.abs(dot) < checkDist) {
             const along = (toP.x * edge.x + toP.y * edge.y) / (edgeLen * edgeLen);
             if (along >= 0 && along <= 1) {
-              if (dot < 0) {
-                p.pos.x += edgeNorm.x * (12 - dot);
-                p.pos.y += edgeNorm.y * (12 - dot);
-                p.vel.x *= -0.4; p.vel.y *= -0.4;
+              // Apply heating/cooling for heaters/coolers
+              if (isHeater && Math.abs(dot) < 15) {
+                p.temperature = Math.min(1, p.temperature + 0.015);
+              } else if (isCooler && Math.abs(dot) < 15) {
+                p.temperature = Math.max(0, p.temperature - 0.015);
+              }
+              
+              // Solid collision (push particle away)
+              if (Math.abs(dot) < 12) {
+                p.pos.x -= edgeNorm.x * (12 - Math.abs(dot)) * Math.sign(dot);
+                p.pos.y -= edgeNorm.y * (12 - Math.abs(dot)) * Math.sign(dot);
+                const vel = Math.sqrt(p.vel.x**2 + p.vel.y**2);
+                const velDotNorm = p.vel.x * edgeNorm.x + p.vel.y * edgeNorm.y;
+                if (velDotNorm * Math.sign(dot) < 0) {
+                  p.vel.x -= 1.4 * velDotNorm * edgeNorm.x;
+                  p.vel.y -= 1.4 * velDotNorm * edgeNorm.y;
+                  p.vel.x *= 0.6;
+                  p.vel.y *= 0.6;
+                }
               }
             }
           }
         }
+      };
+
+      // Custom walls (solid only)
+      for (const wall of state.walls) {
+        handleEdgeCollision(wall, false, false);
+      }
+      
+      // Heaters (solid + heat)
+      for (const heater of state.heaters) {
+        handleEdgeCollision(heater, true, false);
+      }
+      
+      // Coolers (solid + cool)
+      for (const cooler of state.coolers) {
+        handleEdgeCollision(cooler, false, true);
       }
     }
 

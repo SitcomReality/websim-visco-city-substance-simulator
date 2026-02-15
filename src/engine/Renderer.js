@@ -34,6 +34,38 @@ export class Renderer {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+    
+    // Heaters
+    for (const heater of state.heaters) {
+      ctx.shadowColor = '#ff6600';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#331100';
+      ctx.beginPath();
+      ctx.moveTo(heater.points[0].x, heater.points[0].y);
+      for(let i=1; i<heater.points.length; i++) ctx.lineTo(heater.points[i].x, heater.points[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    
+    // Coolers
+    for (const cooler of state.coolers) {
+      ctx.shadowColor = '#00ccff';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#001133';
+      ctx.beginPath();
+      ctx.moveTo(cooler.points[0].x, cooler.points[0].y);
+      for(let i=1; i<cooler.points.length; i++) ctx.lineTo(cooler.points[i].x, cooler.points[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#00ccff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
 
     // Heat brush effects
     for (const effect of state.heatEffects) {
@@ -162,7 +194,7 @@ export class Renderer {
   }
 
   drawCursor() {
-    const { ctx, mouse, tool, settings } = state;
+    const { ctx, mouse, tool, settings, drawStart } = state;
     if (['add', 'heat', 'cool', 'erase', 'grab'].includes(tool)) {
       ctx.setLineDash([5, 5]);
       ctx.lineWidth = 2;
@@ -178,6 +210,32 @@ export class Renderer {
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.setLineDash([]);
+    } else if (['wall', 'heater', 'cooler'].includes(tool)) {
+      // Draw preview line when dragging
+      if (drawStart && state.mouse.pressed) {
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 20;
+        ctx.lineCap = 'round';
+        if (tool === 'wall') ctx.strokeStyle = '#3a3a4a';
+        else if (tool === 'heater') ctx.strokeStyle = '#ff6600';
+        else if (tool === 'cooler') ctx.strokeStyle = '#00ccff';
+        
+        ctx.beginPath();
+        ctx.moveTo(drawStart.x, drawStart.y);
+        ctx.lineTo(mouse.x, mouse.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        // Show crosshair when not dragging
+        ctx.strokeStyle = tool === 'wall' ? '#888' : tool === 'heater' ? '#ff6600' : '#00ccff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(mouse.x - 10, mouse.y);
+        ctx.lineTo(mouse.x + 10, mouse.y);
+        ctx.moveTo(mouse.x, mouse.y - 10);
+        ctx.lineTo(mouse.x, mouse.y + 10);
+        ctx.stroke();
+      }
     }
   }
 }

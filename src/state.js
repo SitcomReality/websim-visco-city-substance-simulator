@@ -5,6 +5,8 @@ export const state = {
   springs: [],
   triangles: [],
   walls: [],
+  heaters: [],
+  coolers: [],
   heatEffects: [],
   
   settings: { ...DEFAULT_SETTINGS },
@@ -17,6 +19,7 @@ export const state = {
   
   mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false },
   draggedParticles: [], // Array of { index, offsetX, offsetY }
+  drawStart: null, // For drawing walls/heaters/coolers
   
   canvas: null,
   ctx: null,
@@ -26,5 +29,8 @@ export const state = {
     this.particles = [];
     this.springs = [];
     this.triangles = [];
+    this.walls = [];
+    this.heaters = [];
+    this.coolers = [];
   }
 };

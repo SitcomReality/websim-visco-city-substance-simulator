@@ -32,7 +32,9 @@ export class InputHandler {
 
     window.addEventListener('mouseup', () => {
       state.mouse.pressed = false;
+      this.processEndAction();
       state.draggedParticles = [];
+      state.drawStart = null;
     });
 
     // Touch
@@ -51,8 +53,43 @@ export class InputHandler {
 
     canvas.addEventListener('touchend', () => {
       state.mouse.pressed = false;
+      this.processEndAction();
       state.draggedParticles = [];
+      state.drawStart = null;
     });
+  }
+
+  processEndAction() {
+    const { tool, mouse, drawStart } = state;
+    if (['wall', 'heater', 'cooler'].includes(tool) && drawStart) {
+      const dx = mouse.x - drawStart.x;
+      const dy = mouse.y - drawStart.y;
+      const length = Math.sqrt(dx * dx + dy * dy);
+      
+      // Only create if drag was meaningful
+      if (length > 15) {
+        const thickness = 20;
+        const nx = -dy / length;
+        const ny = dx / length;
+        
+        const obj = {
+          points: [
+            { x: drawStart.x + nx * thickness/2, y: drawStart.y + ny * thickness/2 },
+            { x: mouse.x + nx * thickness/2, y: mouse.y + ny * thickness/2 },
+            { x: mouse.x - nx * thickness/2, y: mouse.y - ny * thickness/2 },
+            { x: drawStart.x - nx * thickness/2, y: drawStart.y - ny * thickness/2 },
+          ]
+        };
+        
+        if (tool === 'wall') {
+          state.walls.push(obj);
+        } else if (tool === 'heater') {
+          state.heaters.push(obj);
+        } else if (tool === 'cooler') {
+          state.coolers.push(obj);
+        }
+      }
+    }
   }
 
   processStartAction() {
@@ -86,8 +123,8 @@ export class InputHandler {
           });
         }
       }
-    } else if (tool === 'wall') {
-      this.addWall(mouse.x, mouse.y);
+    } else if (['wall', 'heater', 'cooler'].includes(tool)) {
+      state.drawStart = { x: mouse.x, y: mouse.y };
     }
   }
 
@@ -106,7 +143,7 @@ export class InputHandler {
     } else if (tool === 'add') {
       this.addParticles(mouse.x, mouse.y);
     } else if (tool === 'erase') {
-      this.eraseParticles(mouse.x, mouse.y);
+      this.eraseObjects(mouse.x, mouse.y);
     } else if (tool === 'heat') {
       this.heatParticles(mouse.x, mouse.y, true);
     } else if (tool === 'cool') {
@@ -155,9 +192,12 @@ export class InputHandler {
     }
   }
 
-  eraseParticles(mx, my) {
+  eraseObjects(mx, my) {
     const brush = state.settings.brushSize;
+    
+    // Erase particles
     state.particles = state.particles.filter(p => dist(p.pos, {x: mx, y: my}) > brush);
+    
     // Rebuild springs safely
     state.springs = [];
     const spacing = state.settings.particleSpacing;
@@ -172,6 +212,18 @@ export class InputHandler {
         }
       });
     });
+    
+    // Erase walls, heaters, coolers
+    const eraseFromArray = (arr) => {
+      return arr.filter(obj => {
+        // Check if any point of the object is within brush
+        return !obj.points.some(pt => dist(pt, {x: mx, y: my}) < brush);
+      });
+    };
+    
+    state.walls = eraseFromArray(state.walls);
+    state.heaters = eraseFromArray(state.heaters);
+    state.coolers = eraseFromArray(state.coolers);
   }
 
   heatParticles(mx, my, isHeating) {

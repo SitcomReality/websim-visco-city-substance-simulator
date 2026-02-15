@@ -35,4 +35,6 @@ export const TOOLS = [
   { id: 'cool', icon: '❄', label: 'Cool' },
   { id: 'grab', icon: '✋', label: 'Grab' },
   { id: 'wall', icon: '▢', label: 'Wall' },
+  { id: 'heater', icon: '♨️', label: 'Heater' },
+  { id: 'cooler', icon: '🧊', label: 'Cooler' },
 ];
