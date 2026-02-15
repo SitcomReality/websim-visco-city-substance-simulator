@@ -9,11 +9,12 @@ export const COLORS = [
 
 export const DEFAULT_SETTINGS = {
   ambientTemperature: 0.1,
-  tempReturnSpeed: 0.002,
+  tempReturnSpeed: 0.0012,
   heatingRate: 0.025,
   coolingRate: 0.004,
   solidToSoftThreshold: 0.3,
   softToLiquidThreshold: 0.55,
+  liquidToGasThreshold: 0.75,
   gravity: 0.25,
   damping: 0.985,
   maxVelocity: 15,
@@ -24,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   particleBaseSize: 6,
   collisionPushFactor: 0.25,
   brushSize: 30,
+  brushTemperature: 0.4,
 };
 
 export const TOOLS = [

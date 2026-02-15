@@ -93,10 +93,10 @@ export class UIManager {
     const container = document.getElementById('settings-controls');
     const groups = [
       { name: '🌡️ Temperature', keys: ['ambientTemperature', 'tempReturnSpeed', 'heatingRate', 'coolingRate'] },
-      { name: '🔄 Phase Thresholds', keys: ['solidToSoftThreshold', 'softToLiquidThreshold'] },
+      { name: '🔄 Phase Thresholds', keys: ['solidToSoftThreshold', 'softToLiquidThreshold', 'liquidToGasThreshold'] },
       { name: '⚡ Physics', keys: ['gravity', 'damping', 'maxVelocity', 'springStiffness', 'springStretchLimit'] },
       { name: '⚪ Particles', keys: ['particleSpacing', 'particleBaseSize', 'collisionPushFactor', 'particleMass'] },
-      { name: '👆 Interaction', keys: ['brushSize'] }
+      { name: '👆 Interaction', keys: ['brushSize', 'brushTemperature'] }
     ];
 
     groups.forEach(group => {
@@ -132,6 +132,7 @@ export class UIManager {
       coolingRate: [0.001, 0.02, 0.001],
       solidToSoftThreshold: [0.1, 0.5, 0.05],
       softToLiquidThreshold: [0.4, 0.8, 0.05],
+      liquidToGasThreshold: [0.6, 0.95, 0.05],
       gravity: [0, 0.8, 0.05],
       damping: [0.9, 0.999, 0.005],
       maxVelocity: [5, 30, 1],
@@ -141,7 +142,8 @@ export class UIManager {
       particleBaseSize: [3, 12, 1],
       collisionPushFactor: [0.1, 0.6, 0.05],
       particleMass: [0.5, 2, 0.1],
-      brushSize: [10, 80, 5]
+      brushSize: [10, 80, 5],
+      brushTemperature: [0, 1, 0.05]
     };
 
     Object.keys(ranges).forEach(key => {
@@ -208,7 +210,7 @@ export class UIManager {
         stats.innerHTML = 'Add substance to begin';
       } else {
         const avgTemp = state.particles.reduce((s, p) => s + p.temperature, 0) / state.particles.length;
-        const phase = avgTemp > state.settings.softToLiquidThreshold ? 'Liquid' : avgTemp > state.settings.solidToSoftThreshold ? 'Soft' : 'Solid';
+        const phase = avgTemp > state.settings.liquidToGasThreshold ? 'Gas' : avgTemp > state.settings.softToLiquidThreshold ? 'Liquid' : avgTemp > state.settings.solidToSoftThreshold ? 'Sludge' : 'Frozen';
         stats.innerHTML = `
           <div>Particles: ${state.particles.length}</div>
           <div class="${state.showHeatMap ? 'text-cyan-400' : ''}">State: ${phase} (${Math.round(avgTemp * 100)}%)</div>

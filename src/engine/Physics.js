@@ -30,6 +30,7 @@ export class PhysicsEngine {
       if (!p1 || !p2) return false;
       
       const avgTemp = (p1.temperature + p2.temperature) / 2;
+      // Springs only exist in frozen/sludge phases
       if (avgTemp >= s.softToLiquidThreshold) return false;
       
       // Snap springs that are overstretched (dough/gum tearing)
@@ -79,10 +80,30 @@ export class PhysicsEngine {
       }
     }
 
-    // 3. Apply External Forces (Gravity & Brownies)
+    // 3. Apply External Forces (Gravity & Brownian motion) with phase-based mass
     for (const p of particles) {
       if (p.isFixed) continue;
-      p.force.y += s.gravity * p.mass;
+      
+      // Calculate effective mass based on temperature/phase
+      let effectiveMass = p.mass;
+      if (p.temperature >= s.liquidToGasThreshold) {
+        // Gas phase: very light, floats upward
+        effectiveMass = p.mass * 0.15;
+        p.force.y -= s.gravity * effectiveMass * 1.5; // Negative gravity (buoyancy)
+      } else if (p.temperature >= s.softToLiquidThreshold) {
+        // Liquid phase: medium weight
+        effectiveMass = p.mass * 0.7;
+        p.force.y += s.gravity * effectiveMass;
+      } else if (p.temperature >= s.solidToSoftThreshold) {
+        // Sludge phase: heavy
+        effectiveMass = p.mass * 1.2;
+        p.force.y += s.gravity * effectiveMass;
+      } else {
+        // Frozen phase: heaviest
+        effectiveMass = p.mass * 1.5;
+        p.force.y += s.gravity * effectiveMass;
+      }
+      
       const smoothing = p.temperature * 0.3;
       p.vel.x += (Math.random() - 0.5) * smoothing;
       p.vel.y += (Math.random() - 0.5) * smoothing;
@@ -247,14 +268,14 @@ export class PhysicsEngine {
     // 8. Generate Triangles (Soft Body Mesh)
     state.triangles = [];
     if (state.showParticles) {
-      const liquidThreshold = s.softToLiquidThreshold;
+      // Only show triangles for frozen/sludge phases
       for (let i = 0; i < particles.length; i++) {
-        if (particles[i].temperature > liquidThreshold) continue;
+        if (particles[i].temperature >= s.softToLiquidThreshold) continue;
         for (let j = i + 1; j < particles.length; j++) {
-          if (particles[j].temperature > liquidThreshold) continue;
+          if (particles[j].temperature >= s.softToLiquidThreshold) continue;
           if (dist(particles[i].pos, particles[j].pos) > 26) continue;
           for (let k = j + 1; k < particles.length; k++) {
-            if (particles[k].temperature > liquidThreshold) continue;
+            if (particles[k].temperature >= s.softToLiquidThreshold) continue;
             if (dist(particles[j].pos, particles[k].pos) > 26 || dist(particles[k].pos, particles[i].pos) > 26) continue;
             
             const c1 = COLORS[parseInt(particles[i].color)];

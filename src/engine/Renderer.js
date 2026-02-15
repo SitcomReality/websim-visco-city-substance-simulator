@@ -142,14 +142,17 @@ export class Renderer {
     
     // Draw particle blobs on top
     for (const p of state.particles) {
-      const size = 28 + p.temperature * 12;
+      const isGas = p.temperature >= state.settings.liquidToGasThreshold;
+      const size = isGas ? 35 + p.temperature * 15 : 28 + p.temperature * 12;
       const grad = ctx.createRadialGradient(p.pos.x, p.pos.y, 0, p.pos.x, p.pos.y, size);
       const color = COLORS[parseInt(p.color)];
+      const alpha = isGas ? 0.4 : 0.85;
+      
       if (state.showHeatMap) {
-        grad.addColorStop(0, `hsla(${p.temperature * 50}, 100%, ${55 + p.temperature * 15}%, 0.85)`);
+        grad.addColorStop(0, `hsla(${p.temperature * 50}, 100%, ${55 + p.temperature * 15}%, ${alpha})`);
         grad.addColorStop(1, 'transparent');
       } else {
-        grad.addColorStop(0, `hsla(${color.h + p.temperature*30}, ${color.s}%, ${color.l + 10}%, 0.85)`);
+        grad.addColorStop(0, `hsla(${color.h + p.temperature*30}, ${color.s}%, ${color.l + 10}%, ${alpha})`);
         grad.addColorStop(1, 'transparent');
       }
       ctx.fillStyle = grad;

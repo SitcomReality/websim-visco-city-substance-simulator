@@ -127,7 +127,7 @@ export class InputHandler {
         vel: { x: (Math.random()-0.5)*1.5, y: (Math.random()-0.5)*1.5 },
         force: { x: 0, y: 0 },
         mass: s.particleMass,
-        temperature: (s.solidToSoftThreshold + s.softToLiquidThreshold) / 2,
+        temperature: s.brushTemperature,
         color: state.colorIndex.toString(),
         viscosity: 0.5,
         isFixed: false
