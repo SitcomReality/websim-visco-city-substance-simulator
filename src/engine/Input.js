@@ -190,5 +190,8 @@ export class InputHandler {
         state.saveLevel();
       }
     }
+
+    // Ensure currency and general state is saved after any interaction
+    state.saveLevel();
   }
 }

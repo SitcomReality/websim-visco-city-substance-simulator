@@ -42,6 +42,9 @@ export class WheelSystem {
 
           // Spawn a floating text per awarded unit (batch into single text if multiple)
           Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 40, `+${rotations}`, "#22d3ee");
+          
+          // Persist progress
+          state.saveLevel();
         }
       }
     }

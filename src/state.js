@@ -78,8 +78,7 @@ export const state = {
       this.wheels = data.wheels || [];
       this.currency = typeof data.currency === 'number' ? data.currency : this.currency;
       this.electricity = typeof data.electricity === 'number' ? data.electricity : this.electricity;
-      // We don't force gameMode here to allow the ModeSelector to still function, 
-      // but we store it for reference if needed.
+      this.gameMode = data.gameMode || 'creative';
       return true;
     } catch (e) {
       console.error("Failed to load Visco-City save:", e);
