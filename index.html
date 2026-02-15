@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Visco-City | Substance Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #08080c; font-family: system-ui, -apple-system, sans-serif; }
+        canvas { display: block; touch-action: none; }
+        .no-select { user-select: none; -webkit-user-select: none; }
+        input[type=range] { accent-color: #7c3aed; }
+        /* Custom scrollbar for settings */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+    </style>
+</head>
+<body class="no-select">
+    <canvas id="simulation-canvas"></canvas>
+
+    <!-- UI Overlay -->
+    <div id="ui-root">
+        <!-- Top Left: Tools -->
+        <div class="fixed top-4 left-4 flex flex-col gap-3">
+            <div id="tool-bar" class="flex items-center gap-2 rounded-xl bg-neutral-900/80 backdrop-blur-md p-2 shadow-xl border border-neutral-800">
+                <!-- Tool buttons injected here -->
+            </div>
+            <div id="color-bar" class="flex items-center gap-2 rounded-xl bg-neutral-900/80 backdrop-blur-md p-2 shadow-xl border border-neutral-800">
+                <!-- Color buttons injected here -->
+            </div>
+        </div>
+
+        <!-- Top Right: Controls -->
+        <div class="fixed top-4 right-4 flex flex-col items-end gap-3">
+            <button id="btn-settings" class="px-4 py-2 rounded-lg font-medium text-sm bg-neutral-800 text-neutral-300 hover:bg-neutral-700 transition-all">⚙️ Settings</button>
+            
+            <div class="flex items-center gap-2">
+                <button id="btn-freeze" class="px-3 py-2 rounded-lg font-medium text-sm bg-cyan-900/50 text-cyan-300 hover:bg-cyan-900/70 transition-all">🧊 Freeze</button>
+                <button id="btn-melt" class="px-3 py-2 rounded-lg font-medium text-sm bg-orange-900/50 text-orange-300 hover:bg-orange-900/70 transition-all">🔥 Melt</button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btn-toggle-particles" class="px-4 py-2 rounded-lg font-medium text-sm bg-neutral-800 text-neutral-300 hover:bg-neutral-700 transition-all">○ Contiguous</button>
+                <button id="btn-toggle-heatmap" class="px-4 py-2 rounded-lg font-medium text-sm bg-neutral-800 text-neutral-300 hover:bg-neutral-700 transition-all">🌡️ Heat Map</button>
+                <button id="btn-pause" class="px-4 py-2 rounded-lg font-medium text-sm bg-neutral-800 text-neutral-300 hover:bg-neutral-700 transition-all">⏸ Pause</button>
+            </div>
+
+            <button id="btn-clear" class="px-4 py-2 rounded-lg font-medium text-sm bg-red-900/50 text-red-300 hover:bg-red-900/70 transition-all">Clear All</button>
+        </div>
+
+        <!-- Center: Tool Indicator -->
+        <div id="tool-indicator" class="hidden absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900/80 backdrop-blur-md border border-neutral-700">
+            <span class="indicator-dot w-3 h-3 rounded-full animate-pulse"></span>
+            <span class="indicator-text text-sm text-neutral-300"></span>
+        </div>
+
+        <!-- Bottom Left: Hint -->
+        <div class="absolute bottom-4 left-4 text-neutral-500 text-xs max-w-[200px]">
+            <p>Add substance and watch it solidify when cooled, melt when heated. Drag to manipulate.</p>
+        </div>
+
+        <!-- Bottom Right: Stats -->
+        <div id="stats-panel" class="absolute bottom-4 right-4 text-neutral-600 text-xs font-mono text-right">
+            <!-- Stats injected here -->
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-neutral-900 rounded-2xl p-6 w-[480px] max-h-[85vh] overflow-y-auto shadow-2xl border border-neutral-700 custom-scrollbar">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-xl font-bold text-white">Physics Settings</h2>
+                <button id="btn-close-settings" class="text-neutral-400 hover:text-white text-2xl px-2">×</button>
+            </div>
+            <div id="settings-controls" class="space-y-5">
+                <!-- Settings sliders injected here -->
+            </div>
+            <button id="btn-reset-settings" class="w-full mt-6 py-3 rounded-xl bg-neutral-700 hover:bg-neutral-600 text-neutral-300 font-medium transition-colors">Reset to Defaults</button>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+      "imports": {
+        "state": "./src/state.js",
+        "constants": "./src/constants.js",
+        "physics": "./src/engine/Physics.js",
+        "renderer": "./src/engine/Renderer.js",
+        "input": "./src/engine/Input.js",
+        "ui": "./src/ui/UIManager.js",
+        "math": "./src/utils/math.js"
+      }
+    }
+    </script>
+    <script type="module" src="./src/main.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>

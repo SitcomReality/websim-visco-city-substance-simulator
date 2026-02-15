@@ -1,0 +1,181 @@
+import { state } from 'state';
+import { COLORS } from 'constants';
+import { dist, lerp } from 'math';
+
+export class PhysicsEngine {
+  update() {
+    if (state.paused) return;
+
+    const s = state.settings;
+    const particles = state.particles;
+    const wallThickness = 20;
+    const width = state.canvas.width;
+    const height = state.canvas.height;
+
+    // 1. Temperature & Viscosity
+    for (const p of particles) {
+      if (p.temperature > s.ambientTemperature) {
+        p.temperature = Math.max(s.ambientTemperature, p.temperature - s.tempReturnSpeed);
+      } else if (p.temperature < s.ambientTemperature) {
+        p.temperature = Math.min(s.ambientTemperature, p.temperature + s.tempReturnSpeed);
+      }
+      p.viscosity = 1 - p.temperature * 0.75;
+    }
+
+    // 2. Apply External Forces (Gravity & Brownies)
+    for (const p of particles) {
+      if (p.isFixed) continue;
+      p.force.y += s.gravity * p.mass;
+      const smoothing = p.temperature * 0.3;
+      p.vel.x += (Math.random() - 0.5) * smoothing;
+      p.vel.y += (Math.random() - 0.5) * smoothing;
+    }
+
+    // 3. Spring constraints (Stability)
+    for (const spring of state.springs) {
+      const p1 = particles[spring.p1];
+      const p2 = particles[spring.p2];
+      if (!p1 || !p2) continue;
+
+      const dx = p2.pos.x - p1.pos.x;
+      const dy = p2.pos.y - p1.pos.y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d === 0) continue;
+
+      const maxStretch = spring.restLength * s.springStretchLimit;
+      const effectiveRestLength = Math.min(spring.restLength, maxStretch);
+      const diff = (d - effectiveRestLength) / d;
+      
+      const avgTemp = (p1.temperature + p2.temperature) / 2;
+      const tempStiffness = s.springStiffness * (1 - avgTemp * 0.6);
+      
+      const fx = dx * diff * tempStiffness;
+      const fy = dy * diff * tempStiffness;
+
+      if (!p1.isFixed) { p1.force.x += fx; p1.force.y += fy; }
+      if (!p2.isFixed) { p2.force.x -= fx; p2.force.y -= fy; }
+    }
+
+    // 4. Integration
+    for (const p of particles) {
+      if (p.isFixed) continue;
+      p.vel.x += p.force.x / p.mass;
+      p.vel.y += p.force.y / p.mass;
+      
+      const tempFactor = 1 + p.temperature * 1.5;
+      p.vel.x *= s.damping / (tempFactor * 0.5 + 0.5);
+      p.vel.y *= s.damping / (tempFactor * 0.5 + 0.5);
+      
+      const speed = Math.sqrt(p.vel.x**2 + p.vel.y**2);
+      if (speed > s.maxVelocity) {
+        p.vel.x = (p.vel.x / speed) * s.maxVelocity;
+        p.vel.y = (p.vel.y / speed) * s.maxVelocity;
+      }
+      
+      p.pos.x += p.vel.x;
+      p.pos.y += p.vel.y;
+      p.force = { x: 0, y: 0 };
+    }
+
+    // 5. Collision with Walls
+    for (const p of particles) {
+      if (p.isFixed) continue;
+      const buffer = 5;
+      if (p.pos.x < wallThickness + buffer) { p.pos.x = wallThickness + buffer; p.vel.x *= -0.4; }
+      if (p.pos.x > width - wallThickness - buffer) { p.pos.x = width - wallThickness - buffer; p.vel.x *= -0.4; }
+      if (p.pos.y < wallThickness + buffer) { p.pos.y = wallThickness + buffer; p.vel.y *= -0.4; }
+      if (p.pos.y > height - wallThickness - buffer) { p.pos.y = height - wallThickness - buffer; p.vel.y *= -0.25; }
+
+      // Custom walls
+      for (const wall of state.walls) {
+        for (let i = 0; i < wall.points.length; i++) {
+          const p1 = wall.points[i];
+          const p2 = wall.points[(i + 1) % wall.points.length];
+          const edge = { x: p2.x - p1.x, y: p2.y - p1.y };
+          const edgeLen = Math.sqrt(edge.x**2 + edge.y**2);
+          const edgeNorm = { x: -edge.y / edgeLen, y: edge.x / edgeLen };
+          const toP = { x: p.pos.x - p1.x, y: p.pos.y - p1.y };
+          const dot = toP.x * edgeNorm.x + toP.y * edgeNorm.y;
+          
+          if (dot < 12 && dot > -12) {
+            const along = (toP.x * edge.x + toP.y * edge.y) / (edgeLen * edgeLen);
+            if (along >= 0 && along <= 1) {
+              if (dot < 0) {
+                p.pos.x += edgeNorm.x * (12 - dot);
+                p.pos.y += edgeNorm.y * (12 - dot);
+                p.vel.x *= -0.4; p.vel.y *= -0.4;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 6. Particle-Particle Collisions & Color Mixing
+    const spacing = s.particleSpacing;
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const p1 = particles[i];
+        const p2 = particles[j];
+        const dx = p2.pos.x - p1.pos.x;
+        const dy = p2.pos.y - p1.pos.y;
+        const dSq = dx * dx + dy * dy;
+        
+        if (dSq < spacing * spacing && dSq > 0) {
+          const d = Math.sqrt(dSq);
+          const overlap = spacing - d;
+          const nx = dx / d;
+          const ny = dy / d;
+          const avgTemp = (p1.temperature + p2.temperature) / 2;
+          const push = overlap * s.collisionPushFactor * (0.5 + avgTemp * 0.5);
+          
+          if (!p1.isFixed) { p1.pos.x -= nx * push; p1.pos.y -= ny * push; }
+          if (!p2.isFixed) { p2.pos.x += nx * push; p2.pos.y += ny * push; }
+          
+          const v1 = 1 - p1.viscosity * 0.4;
+          const v2 = 1 - p2.viscosity * 0.4;
+          const blend = 0.08 * v1 * v2;
+          
+          if (!p1.isFixed) { p1.vel.x = lerp(p1.vel.x, p2.vel.x, blend); p1.vel.y = lerp(p1.vel.y, p2.vel.y, blend); }
+          if (!p2.isFixed) { p2.vel.x = lerp(p2.vel.x, p1.vel.x, blend); p2.vel.y = lerp(p2.vel.y, p1.vel.y, blend); }
+          
+          // Subtle color mixing
+          if (d < spacing * 0.5 && Math.random() < 0.015) {
+            if (Math.random() < 0.5) p1.color = p2.color; else p2.color = p1.color;
+          }
+        }
+      }
+    }
+
+    // 7. Generate Triangles (Soft Body Mesh)
+    state.triangles = [];
+    if (state.showParticles) {
+      const liquidThreshold = s.softToLiquidThreshold;
+      for (let i = 0; i < particles.length; i++) {
+        if (particles[i].temperature > liquidThreshold) continue;
+        for (let j = i + 1; j < particles.length; j++) {
+          if (particles[j].temperature > liquidThreshold) continue;
+          if (dist(particles[i].pos, particles[j].pos) > 26) continue;
+          for (let k = j + 1; k < particles.length; k++) {
+            if (particles[k].temperature > liquidThreshold) continue;
+            if (dist(particles[j].pos, particles[k].pos) > 26 || dist(particles[k].pos, particles[i].pos) > 26) continue;
+            
+            const c1 = COLORS[parseInt(particles[i].color)];
+            const c2 = COLORS[parseInt(particles[j].color)];
+            const c3 = COLORS[parseInt(particles[k].color)];
+            state.triangles.push({
+              p1: i, p2: j, p3: k,
+              color: `hsl(${(c1.h+c2.h+c3.h)/3}, ${(c1.s+c2.s+c3.s)/3}%, ${(c1.l+c2.l+c3.l)/3}%)`
+            });
+          }
+        }
+      }
+    }
+
+    // 8. Decay heat effects
+    state.heatEffects = state.heatEffects.filter(e => {
+      e.intensity *= 0.92;
+      return e.intensity > 0.02;
+    });
+  }
+}

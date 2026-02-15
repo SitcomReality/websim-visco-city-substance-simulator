@@ -1,0 +1,161 @@
+import { state } from 'state';
+import { dist } from 'math';
+
+export class InputHandler {
+  constructor() {
+    this.setupListeners();
+  }
+
+  setupListeners() {
+    const canvas = state.canvas;
+    
+    const handleMove = (x, y) => {
+      state.mouse.lastX = state.mouse.x;
+      state.mouse.lastY = state.mouse.y;
+      state.mouse.x = x;
+      state.mouse.y = y;
+
+      if (state.mouse.pressed) {
+        this.processAction();
+      }
+    };
+
+    canvas.addEventListener('mousedown', (e) => {
+      state.mouse.pressed = true;
+      handleMove(e.clientX, e.clientY);
+      this.processStartAction();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      handleMove(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => {
+      state.mouse.pressed = false;
+      state.draggedParticleIndex = null;
+    });
+
+    // Touch
+    canvas.addEventListener('touchstart', (e) => {
+      state.mouse.pressed = true;
+      const t = e.touches[0];
+      handleMove(t.clientX, t.clientY);
+      this.processStartAction();
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      handleMove(t.clientX, t.clientY);
+      e.preventDefault();
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', () => {
+      state.mouse.pressed = false;
+      state.draggedParticleIndex = null;
+    });
+  }
+
+  processStartAction() {
+    const { tool, mouse, particles } = state;
+    if (tool === 'grab') {
+      let nearest = -1;
+      let minDist = 50;
+      particles.forEach((p, idx) => {
+        const d = dist(mouse, p.pos);
+        if (d < minDist) { minDist = d; nearest = idx; }
+      });
+      if (nearest >= 0) state.draggedParticleIndex = nearest;
+    } else if (tool === 'wall') {
+      this.addWall(mouse.x, mouse.y);
+    }
+  }
+
+  processAction() {
+    const { tool, mouse, settings } = state;
+    if (tool === 'grab' && state.draggedParticleIndex !== null) {
+      const p = state.particles[state.draggedParticleIndex];
+      p.pos.x = mouse.x;
+      p.pos.y = mouse.y;
+      p.vel.x = (mouse.x - mouse.lastX) * 0.5;
+      p.vel.y = (mouse.y - mouse.lastY) * 0.5;
+    } else if (tool === 'add') {
+      this.addParticles(mouse.x, mouse.y);
+    } else if (tool === 'erase') {
+      this.eraseParticles(mouse.x, mouse.y);
+    } else if (tool === 'heat') {
+      this.heatParticles(mouse.x, mouse.y, true);
+    } else if (tool === 'cool') {
+      this.heatParticles(mouse.x, mouse.y, false);
+    }
+  }
+
+  addParticles(mx, my) {
+    const s = state.settings;
+    for (let i = 0; i < 3; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const r = Math.random() * s.brushSize * 0.7;
+      const x = mx + Math.cos(angle) * r;
+      const y = my + Math.sin(angle) * r;
+      
+      const p = {
+        pos: { x, y },
+        vel: { x: (Math.random()-0.5)*1.5, y: (Math.random()-0.5)*1.5 },
+        force: { x: 0, y: 0 },
+        mass: s.particleMass,
+        temperature: (s.solidToSoftThreshold + s.softToLiquidThreshold) / 2,
+        color: state.colorIndex.toString(),
+        viscosity: 0.5,
+        isFixed: false
+      };
+      state.particles.push(p);
+
+      // Simple auto-spring link for new particles
+      const newIdx = state.particles.length - 1;
+      state.particles.forEach((other, oIdx) => {
+        if (newIdx === oIdx) return;
+        const d = dist(p.pos, other.pos);
+        if (d < 22) state.springs.push({ p1: newIdx, p2: oIdx, restLength: d });
+      });
+    }
+  }
+
+  eraseParticles(mx, my) {
+    const brush = state.settings.brushSize;
+    state.particles = state.particles.filter(p => dist(p.pos, {x: mx, y: my}) > brush);
+    // Rebuild springs - simplistic but works for this demo
+    state.springs = [];
+    state.particles.forEach((p1, i) => {
+      state.particles.forEach((p2, j) => {
+        if (i >= j) return;
+        const d = dist(p1.pos, p2.pos);
+        if (d < 22) state.springs.push({ p1: i, p2: j, restLength: d });
+      });
+    });
+  }
+
+  heatParticles(mx, my, isHeating) {
+    const brush = state.settings.brushSize;
+    const rate = isHeating ? state.settings.heatingRate * 2 : -state.settings.coolingRate * 4;
+    state.particles.forEach(p => {
+      const d = dist(p.pos, {x: mx, y: my});
+      if (d < brush) {
+        const factor = (1 - d / brush);
+        p.temperature = Math.max(0, Math.min(1, p.temperature + rate * factor));
+      }
+    });
+    state.heatEffects.push({ x: mx, y: my, intensity: 1, isHeating });
+  }
+
+  addWall(x, y) {
+    const size = 80;
+    state.walls.push({
+      points: [
+        { x: x - size/2, y: y - size/2 },
+        { x: x + size/2, y: y - size/2 },
+        { x: x + size/2, y: y + size/2 },
+        { x: x - size/2, y: y + size/2 },
+      ],
+      color: '#333'
+    });
+  }
+}

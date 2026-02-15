@@ -1,0 +1,30 @@
+import { DEFAULT_SETTINGS } from './constants.js';
+
+export const state = {
+  particles: [],
+  springs: [],
+  triangles: [],
+  walls: [],
+  heatEffects: [],
+  
+  settings: { ...DEFAULT_SETTINGS },
+  
+  tool: 'add',
+  paused: false,
+  showParticles: false,
+  showHeatMap: false,
+  colorIndex: 0,
+  
+  mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false },
+  draggedParticleIndex: null,
+  
+  canvas: null,
+  ctx: null,
+  
+  // Logic to clear
+  clear() {
+    this.particles = [];
+    this.springs = [];
+    this.triangles = [];
+  }
+};
