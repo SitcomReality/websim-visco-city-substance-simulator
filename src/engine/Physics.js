@@ -22,21 +22,22 @@ export class PhysicsEngine {
       p.viscosity = 1 - p.temperature * 0.75;
     }
 
-    // 2. Dynamic Spring Management (Temperature-based bonding)
-    // Remove springs where particles are too hot or stretched beyond snapping point
+    // 2. Dynamic Spring Management (Temperature-based bonding & snapping)
+    // Remove springs where particles are too hot OR stretched too far
     state.springs = state.springs.filter(spring => {
       const p1 = particles[spring.p1];
       const p2 = particles[spring.p2];
       if (!p1 || !p2) return false;
       
-      const d = dist(p1.pos, p2.pos);
       const avgTemp = (p1.temperature + p2.temperature) / 2;
+      if (avgTemp >= s.softToLiquidThreshold) return false;
       
-      // Snap if too hot OR too stretched
-      const tooHot = avgTemp >= s.softToLiquidThreshold;
-      const tooStretched = d > spring.restLength * s.springSnapLimit;
+      // Snap springs that are overstretched (dough/gum tearing)
+      const d = dist(p1.pos, p2.pos);
+      const maxDist = spring.restLength * s.springStretchLimit;
+      if (d > maxDist) return false;
       
-      return !tooHot && !tooStretched;
+      return true;
     });
 
     // Create springs between cold particles that are close
@@ -183,41 +184,65 @@ export class PhysicsEngine {
       }
     }
 
-    // 7. Particle-Particle Collisions & Color Mixing
+    // 7. Particle-Particle Collisions & Color Mixing (Spatial Hash Optimized)
     const spacing = s.particleSpacing;
-    for (let i = 0; i < particles.length; i++) {
-      for (let j = i + 1; j < particles.length; j++) {
-        const p1 = particles[i];
-        const p2 = particles[j];
-        const dx = p2.pos.x - p1.pos.x;
-        const dy = p2.pos.y - p1.pos.y;
-        const dSq = dx * dx + dy * dy;
-        
-        if (dSq < spacing * spacing && dSq > 0) {
-          const d = Math.sqrt(dSq);
-          const overlap = spacing - d;
-          const nx = dx / d;
-          const ny = dy / d;
-          const avgTemp = (p1.temperature + p2.temperature) / 2;
-          const push = overlap * s.collisionPushFactor * (0.5 + avgTemp * 0.5);
+    const cellSize = spacing * 2;
+    const grid = new Map();
+    
+    // Build spatial hash
+    particles.forEach((p, i) => {
+      const cx = Math.floor(p.pos.x / cellSize);
+      const cy = Math.floor(p.pos.y / cellSize);
+      const key = `${cx},${cy}`;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(i);
+    });
+    
+    // Check collisions only within same/adjacent cells
+    particles.forEach((p1, i) => {
+      const cx = Math.floor(p1.pos.x / cellSize);
+      const cy = Math.floor(p1.pos.y / cellSize);
+      
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const key = `${cx + dx},${cy + dy}`;
+          const cell = grid.get(key);
+          if (!cell) continue;
           
-          if (!p1.isFixed) { p1.pos.x -= nx * push; p1.pos.y -= ny * push; }
-          if (!p2.isFixed) { p2.pos.x += nx * push; p2.pos.y += ny * push; }
-          
-          const v1 = 1 - p1.viscosity * 0.4;
-          const v2 = 1 - p2.viscosity * 0.4;
-          const blend = 0.08 * v1 * v2;
-          
-          if (!p1.isFixed) { p1.vel.x = lerp(p1.vel.x, p2.vel.x, blend); p1.vel.y = lerp(p1.vel.y, p2.vel.y, blend); }
-          if (!p2.isFixed) { p2.vel.x = lerp(p2.vel.x, p1.vel.x, blend); p2.vel.y = lerp(p2.vel.y, p1.vel.y, blend); }
-          
-          // Subtle color mixing
-          if (d < spacing * 0.5 && Math.random() < 0.015) {
-            if (Math.random() < 0.5) p1.color = p2.color; else p2.color = p1.color;
+          for (const j of cell) {
+            if (j <= i) continue;
+            const p2 = particles[j];
+            const dx = p2.pos.x - p1.pos.x;
+            const dy = p2.pos.y - p1.pos.y;
+            const dSq = dx * dx + dy * dy;
+            
+            if (dSq < spacing * spacing && dSq > 0) {
+              const d = Math.sqrt(dSq);
+              const overlap = spacing - d;
+              const nx = dx / d;
+              const ny = dy / d;
+              const avgTemp = (p1.temperature + p2.temperature) / 2;
+              const push = overlap * s.collisionPushFactor * (0.5 + avgTemp * 0.5);
+              
+              if (!p1.isFixed) { p1.pos.x -= nx * push; p1.pos.y -= ny * push; }
+              if (!p2.isFixed) { p2.pos.x += nx * push; p2.pos.y += ny * push; }
+              
+              const v1 = 1 - p1.viscosity * 0.4;
+              const v2 = 1 - p2.viscosity * 0.4;
+              const blend = 0.08 * v1 * v2;
+              
+              if (!p1.isFixed) { p1.vel.x = lerp(p1.vel.x, p2.vel.x, blend); p1.vel.y = lerp(p1.vel.y, p2.vel.y, blend); }
+              if (!p2.isFixed) { p2.vel.x = lerp(p2.vel.x, p1.vel.x, blend); p2.vel.y = lerp(p2.vel.y, p1.vel.y, blend); }
+              
+              // Subtle color mixing
+              if (d < spacing * 0.5 && Math.random() < 0.015) {
+                if (Math.random() < 0.5) p1.color = p2.color; else p2.color = p1.color;
+              }
+            }
           }
         }
       }
-    }
+    });
 
     // 8. Generate Triangles (Soft Body Mesh)
     state.triangles = [];

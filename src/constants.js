@@ -19,7 +19,6 @@ export const DEFAULT_SETTINGS = {
   maxVelocity: 15,
   springStiffness: 0.25,
   springStretchLimit: 1.5,
-  springSnapLimit: 2.2,
   particleSpacing: 14,
   particleMass: 1,
   particleBaseSize: 6,

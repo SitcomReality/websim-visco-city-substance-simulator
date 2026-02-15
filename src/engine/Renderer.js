@@ -1,6 +1,6 @@
 import { state } from 'state';
 import { COLORS } from 'constants';
-import { lerp, tempToHeatColor, dist } from 'math';
+import { lerp, tempToHeatColor } from 'math';
 
 export class Renderer {
   constructor() {
@@ -91,39 +91,56 @@ export class Renderer {
   }
 
   drawContiguous() {
-    const { ctx } = state;
+    const { ctx, particles } = state;
     ctx.globalCompositeOperation = 'lighter';
-
-    // Draw bridge connections to ensure visual contiguity
-    ctx.lineCap = 'round';
+    
+    // Draw connections between spring-linked particles first (gooey stretch)
     for (const spring of state.springs) {
-      const p1 = state.particles[spring.p1];
-      const p2 = state.particles[spring.p2];
+      const p1 = particles[spring.p1];
+      const p2 = particles[spring.p2];
       if (!p1 || !p2) continue;
-
-      const d = dist(p1.pos, p2.pos);
-      const avgTemp = (p1.temperature + p2.temperature) / 2;
-      const color = COLORS[parseInt(p1.color)];
       
-      // Bridge thickness thins as it stretches
-      const baseSize = 24 + avgTemp * 8;
-      const thickness = baseSize * Math.max(0.1, 1 - (d / (spring.restLength * state.settings.springSnapLimit)));
-      const alpha = 0.5 * (1 - avgTemp * 0.4);
-
-      ctx.lineWidth = thickness;
-      if (state.showHeatMap) {
-        ctx.strokeStyle = `hsla(${avgTemp * 50}, 100%, ${55 + avgTemp * 15}%, ${alpha})`;
-      } else {
-        ctx.strokeStyle = `hsla(${color.h + avgTemp * 30}, ${color.s}%, ${color.l + 10}%, ${alpha})`;
+      const d = Math.sqrt((p2.pos.x - p1.pos.x)**2 + (p2.pos.y - p1.pos.y)**2);
+      const avgTemp = (p1.temperature + p2.temperature) / 2;
+      
+      // Only draw visible connections for stretched springs
+      if (d > state.settings.particleSpacing * 1.2) {
+        const color1 = COLORS[parseInt(p1.color)];
+        const color2 = COLORS[parseInt(p2.color)];
+        const avgColor = {
+          h: (color1.h + color2.h) / 2,
+          s: (color1.s + color2.s) / 2,
+          l: (color1.l + color2.l) / 2
+        };
+        
+        // Width decreases with stretch and temperature
+        const stretchFactor = Math.min(1, spring.restLength / d);
+        const width = (18 + avgTemp * 8) * stretchFactor;
+        
+        // Draw stretchy connection
+        const grad = ctx.createLinearGradient(p1.pos.x, p1.pos.y, p2.pos.x, p2.pos.y);
+        if (state.showHeatMap) {
+          const heatColor = `hsla(${avgTemp * 50}, 100%, ${55 + avgTemp * 15}%, ${0.6 * stretchFactor})`;
+          grad.addColorStop(0, heatColor);
+          grad.addColorStop(0.5, heatColor);
+          grad.addColorStop(1, heatColor);
+        } else {
+          grad.addColorStop(0, `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l}%, ${0.6 * stretchFactor})`);
+          grad.addColorStop(0.5, `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l + 5}%, ${0.7 * stretchFactor})`);
+          grad.addColorStop(1, `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l}%, ${0.6 * stretchFactor})`);
+        }
+        
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p1.pos.x, p1.pos.y);
+        ctx.lineTo(p2.pos.x, p2.pos.y);
+        ctx.stroke();
       }
-
-      ctx.beginPath();
-      ctx.moveTo(p1.pos.x, p1.pos.y);
-      ctx.lineTo(p2.pos.x, p2.pos.y);
-      ctx.stroke();
     }
-
-    // Draw main particle glows
+    
+    // Draw particle blobs on top
     for (const p of state.particles) {
       const size = 28 + p.temperature * 12;
       const grad = ctx.createRadialGradient(p.pos.x, p.pos.y, 0, p.pos.x, p.pos.y, size);

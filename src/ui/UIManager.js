@@ -94,7 +94,7 @@ export class UIManager {
     const groups = [
       { name: '🌡️ Temperature', keys: ['ambientTemperature', 'tempReturnSpeed', 'heatingRate', 'coolingRate'] },
       { name: '🔄 Phase Thresholds', keys: ['solidToSoftThreshold', 'softToLiquidThreshold'] },
-      { name: '⚡ Physics', keys: ['gravity', 'damping', 'maxVelocity', 'springStiffness', 'springStretchLimit', 'springSnapLimit'] },
+      { name: '⚡ Physics', keys: ['gravity', 'damping', 'maxVelocity', 'springStiffness', 'springStretchLimit'] },
       { name: '⚪ Particles', keys: ['particleSpacing', 'particleBaseSize', 'collisionPushFactor', 'particleMass'] },
       { name: '👆 Interaction', keys: ['brushSize'] }
     ];
@@ -137,7 +137,6 @@ export class UIManager {
       maxVelocity: [5, 30, 1],
       springStiffness: [0.05, 0.6, 0.02],
       springStretchLimit: [1.1, 2.5, 0.1],
-      springSnapLimit: [1.5, 4.0, 0.1],
       particleSpacing: [8, 25, 1],
       particleBaseSize: [3, 12, 1],
       collisionPushFactor: [0.1, 0.6, 0.05],
