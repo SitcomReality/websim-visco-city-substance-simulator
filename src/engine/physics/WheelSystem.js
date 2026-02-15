@@ -15,29 +15,33 @@ const BOUNCE_COEFF = 0.25;           // collision bounce applied when impacting 
 const FRICTION_COEFF = 0.92;         // friction applied to particle impulse transfer
 const ANGULAR_DAMPING_BASE = 0.985;  // per-frame angular damping base (closer to 1 -> less damping)
 
-const MIN_GENERATION_SPEED = 0.05;   // minimum angular speed before generating power
-const GENERATION_SCALE = 0.03;       // scales how much electricity is produced per angular speed
+const MIN_GENERATION_SPEED = 0.05;   // minimum angular speed before accumulating rotation
 
 export class WheelSystem {
   static update(state, dt) {
     for (const wheel of state.wheels) {
+      // Ensure accumulator fields exist
+      wheel.accAngle = wheel.accAngle || 0;
+
       // Apply rotation
       wheel.angle += wheel.angularVel * dt;
       
       // Friction/Damping (exponential-ish)
       wheel.angularVel *= Math.pow(ANGULAR_DAMPING_BASE, dt * 60); // normalized per-second feel
       
-      // Generation logic (reduced and thresholded)
-      const speed = Math.abs(wheel.angularVel);
-      if (speed > MIN_GENERATION_SPEED) {
-        const generated = speed * GENERATION_SCALE * dt;
-        state.electricity += generated;
-        
-        // Accumulate until we reach 1 unit to show floating text
-        wheel.accElectricity = (wheel.accElectricity || 0) + generated;
-        if (wheel.accElectricity >= 1) {
-          Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 40, "+1", "#22d3ee");
-          wheel.accElectricity -= 1;
+      // Accumulate absolute rotation (radians) and award electricity per full rotation
+      const deltaAngle = Math.abs(wheel.angularVel) * dt;
+      if (deltaAngle > 0 && Math.abs(wheel.angularVel) > MIN_GENERATION_SPEED) {
+        wheel.accAngle += deltaAngle;
+
+        // For each full rotation (2π) produce 1 electricity
+        const rotations = Math.floor(wheel.accAngle / (Math.PI * 2));
+        if (rotations > 0) {
+          state.electricity += rotations;
+          wheel.accAngle -= rotations * Math.PI * 2;
+
+          // Spawn a floating text per awarded unit (batch into single text if multiple)
+          Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 40, `+${rotations}`, "#22d3ee");
         }
       }
     }
