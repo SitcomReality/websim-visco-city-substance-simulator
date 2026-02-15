@@ -11,26 +11,42 @@ export class SidebarController {
 
   render() {
     const sidebar = document.getElementById('sidebar');
+    const isChallenge = state.gameMode === 'challenge';
+    
     sidebar.innerHTML = `
         <!-- Branding (Desktop only) -->
         <div class="hidden md:block">
             <h1 class="text-lg font-bold text-neutral-200 tracking-tight flex items-center gap-2">
                 <span class="text-violet-500 text-xl">❖</span> Visco-City
             </h1>
-            <p class="text-xs text-neutral-500 mt-1">Substance Simulator</p>
+            <p class="text-xs text-neutral-500 mt-1">${isChallenge ? 'Challenge Mode' : 'Creative Mode'}</p>
         </div>
+
+        ${isChallenge ? `
+        <!-- Currency Counter -->
+        <div class="bg-neutral-800/80 rounded-xl p-3 border border-amber-500/30 shadow-lg mb-2">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <img src="/icons/cash_gold.png" class="w-6 h-6 object-contain">
+                    <span class="text-[10px] font-bold text-neutral-400 uppercase">Currency</span>
+                </div>
+                <span id="currency-value" class="text-lg font-mono font-bold text-amber-400">1000</span>
+            </div>
+        </div>
+        ` : ''}
 
         <!-- Power Counter -->
         <div class="bg-neutral-800/80 rounded-xl p-3 border border-violet-500/30 shadow-lg mb-2">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <img src="/icons/lightning_blue.png" class="w-6 h-6 object-contain">
-                    <span class="text-[10px] font-bold text-neutral-400 uppercase">Generated Power</span>
+                    <span class="text-[10px] font-bold text-neutral-400 uppercase">${isChallenge ? 'Total Generated' : 'Generated Power'}</span>
                 </div>
                 <span id="power-value" class="text-lg font-mono font-bold text-cyan-400">0</span>
             </div>
         </div>
 
+        ${state.gameMode === 'creative' ? `
         <!-- Global Environment -->
         <div class="space-y-3 section-container" id="section-environment">
             <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
@@ -55,6 +71,7 @@ export class SidebarController {
                 </div>
             </div>
         </div>
+        ` : ''}
 
         <!-- View & Sim Options -->
         <div class="space-y-3 section-container" id="section-simulation">
@@ -73,6 +90,7 @@ export class SidebarController {
             </div>
         </div>
 
+        ${state.gameMode === 'creative' ? `
         <!-- Reset Actions -->
         <div class="space-y-3 md:mt-auto pt-2 md:pt-4 border-t border-neutral-800 section-container" id="section-danger">
             <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
@@ -89,6 +107,7 @@ export class SidebarController {
                 </button>
             </div>
         </div>
+        ` : ''}
     `;
   }
 
@@ -115,11 +134,23 @@ export class SidebarController {
 
   initEnvironment() {
     const powerValue = document.getElementById('power-value');
-    const updatePower = () => {
+    const currencyValue = document.getElementById('currency-value');
+    
+    const updateCounters = () => {
         powerValue.innerText = Math.floor(state.electricity).toLocaleString();
-        requestAnimationFrame(updatePower);
+        if (currencyValue) {
+            currencyValue.innerText = Math.floor(state.currency).toLocaleString();
+        }
+        requestAnimationFrame(updateCounters);
     };
-    updatePower();
+    updateCounters();
+
+    if (state.gameMode === 'creative') {
+        this.initCreativeEnvironmentControls();
+    }
+  }
+
+  initCreativeEnvironmentControls() {
 
     const ambientSlider = document.getElementById('slider-ambient');
     const ambientVal = document.getElementById('val-ambient');
@@ -139,6 +170,12 @@ export class SidebarController {
   }
 
   initSimulation() {
+    if (state.gameMode === 'creative') {
+        this.initCreativeSimulationControls();
+    }
+  }
+
+  initCreativeSimulationControls() {
     const pauseBtn = document.getElementById('btn-pause');
     pauseBtn.onclick = () => {
       state.paused = !state.paused;
@@ -169,6 +206,8 @@ export class SidebarController {
   }
 
   initDangerZone() {
+    if (state.gameMode !== 'creative') return;
+    
     document.getElementById('btn-clear-substance').onclick = () => {
         if(confirm('Clear all substance particles?')) state.clearSubstance();
     };

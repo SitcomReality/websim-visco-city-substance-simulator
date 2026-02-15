@@ -23,6 +23,9 @@ export const state = {
   wheels: [],
   electricity: 0,
   
+  gameMode: null, // 'creative' or 'challenge'
+  currency: 1000, // Starting currency for challenge mode
+  
   canvas: null,
   ctx: null,
   

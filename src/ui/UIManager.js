@@ -3,9 +3,17 @@ import { ToolController } from './components/ToolController.js';
 import { BrushController } from './components/BrushController.js';
 import { SidebarController } from './components/SidebarController.js';
 import { SettingsController } from './components/SettingsController.js';
+import { ModeSelector } from './components/ModeSelector.js';
 
 export class UIManager {
   constructor() {
+    // Show mode selector first
+    new ModeSelector((mode) => {
+      this.initUI();
+    });
+  }
+
+  initUI() {
     // Component instances
     this.tools = new ToolController((toolId) => {
         // Shared logic if needed

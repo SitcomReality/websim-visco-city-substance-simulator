@@ -85,11 +85,13 @@ export class InputHandler {
     const { tool, mouse, drawStart } = state;
     
     if (tool === 'wheel') {
+        if (!this.canAfford('wheel')) return;
         state.wheels.push({
             pos: { x: mouse.x, y: mouse.y },
             angle: 0,
             angularVel: 0
         });
+        this.deductCost('wheel');
         return;
     }
 
@@ -100,6 +102,10 @@ export class InputHandler {
       
       // Only create if drag was meaningful
       if (length > 15) {
+        // Check cost for walls
+        if (tool === 'wall' && !this.canAfford('wall', length)) return;
+        if ((tool === 'heater' || tool === 'cooler') && !this.canAfford(tool)) return;
+        
         const thickness = 20;
         const nx = -dy / length;
         const ny = dx / length;
@@ -115,10 +121,13 @@ export class InputHandler {
         
         if (tool === 'wall') {
           state.walls.push(obj);
+          this.deductCost('wall', length);
         } else if (tool === 'heater') {
           state.heaters.push(obj);
+          this.deductCost('heater');
         } else if (tool === 'cooler') {
           state.coolers.push(obj);
+          this.deductCost('cooler');
         }
       }
     }
@@ -185,7 +194,44 @@ export class InputHandler {
     }
   }
 
+  canAfford(type, length = 1) {
+    if (state.gameMode !== 'challenge') return true;
+    
+    const { COSTS } = await import('constants');
+    let cost = 0;
+    
+    if (type === 'wall') {
+      cost = Math.floor(length * COSTS.wallPerUnit);
+    } else if (type === 'particle') {
+      cost = COSTS.particle;
+    } else {
+      cost = COSTS[type] || 0;
+    }
+    
+    return state.currency >= cost;
+  }
+
+  deductCost(type, length = 1) {
+    if (state.gameMode !== 'challenge') return;
+    
+    import('constants').then(({ COSTS }) => {
+      let cost = 0;
+      
+      if (type === 'wall') {
+        cost = Math.floor(length * COSTS.wallPerUnit);
+      } else if (type === 'particle') {
+        cost = COSTS.particle;
+      } else {
+        cost = COSTS[type] || 0;
+      }
+      
+      state.currency -= cost;
+    });
+  }
+
   addParticles(mx, my) {
+    if (!this.canAfford('particle')) return;
+    
     const s = state.settings;
     for (let i = 0; i < 3; i++) {
       const angle = Math.random() * Math.PI * 2;
@@ -224,6 +270,8 @@ export class InputHandler {
         });
       }
     }
+    
+    this.deductCost('particle');
   }
 
   eraseSubstance(mx, my) {

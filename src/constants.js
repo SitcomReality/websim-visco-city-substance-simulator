@@ -40,3 +40,11 @@ export const TOOLS = [
   { id: 'heater', icon: '/icons/coil_red.png', label: 'Heater' },
   { id: 'cooler', icon: '/icons/coil_blue.png', label: 'Cooler' },
 ];
+
+export const COSTS = {
+  particle: 5,           // Per particle added
+  wallPerUnit: 2,        // Per pixel of wall length
+  wheel: 300,
+  heater: 250,
+  cooler: 250,
+};
