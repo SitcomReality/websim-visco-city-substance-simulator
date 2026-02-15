@@ -12,17 +12,69 @@ export class PhysicsEngine {
     const width = state.canvas.width;
     const height = state.canvas.height;
 
-    // 1. Temperature & Viscosity
-    for (const p of particles) {
-      if (p.temperature > s.ambientTemperature) {
-        p.temperature = Math.max(s.ambientTemperature, p.temperature - s.tempReturnSpeed);
-      } else if (p.temperature < s.ambientTemperature) {
-        p.temperature = Math.min(s.ambientTemperature, p.temperature + s.tempReturnSpeed);
+    // 1. Spatial Hash & Neighborhood Analysis
+    const spacing = s.particleSpacing;
+    const cellSize = spacing * 2.2;
+    const grid = new Map();
+    
+    // Build spatial hash for the entire update
+    particles.forEach((p, i) => {
+      const cx = Math.floor(p.pos.x / cellSize);
+      const cy = Math.floor(p.pos.y / cellSize);
+      const key = `${cx},${cy}`;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(i);
+    });
+
+    // 2. Local Heat Exchange & Insulation Logic
+    // Particles share temperature with neighbors and insulate the core of clumps
+    for (let i = 0; i < particles.length; i++) {
+      const p1 = particles[i];
+      const cx = Math.floor(p1.pos.x / cellSize);
+      const cy = Math.floor(p1.pos.y / cellSize);
+      
+      let sumTemp = 0;
+      let neighbors = 0;
+
+      // Find neighbors to calculate local density and average temperature
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const cell = grid.get(`${cx + dx},${cy + dy}`);
+          if (!cell) continue;
+          for (const j of cell) {
+            if (i === j) continue;
+            const p2 = particles[j];
+            const dSq = (p1.pos.x - p2.pos.x)**2 + (p1.pos.y - p2.pos.y)**2;
+            if (dSq < cellSize * cellSize) {
+              sumTemp += p2.temperature;
+              neighbors++;
+            }
+          }
+        }
       }
-      p.viscosity = 1 - p.temperature * 0.75;
+
+      // Heat Sharing: Blend towards local average temperature
+      if (neighbors > 0) {
+        const avgLocalTemp = sumTemp / neighbors;
+        const heatExchangeRate = 0.04; // How quickly particles equalize with neighbors
+        p1.temperature = lerp(p1.temperature, avgLocalTemp, heatExchangeRate);
+      }
+
+      // Insulation: More neighbors = slower return to ambient temperature
+      const insulationFactor = 1 + (neighbors * 1.8);
+      const effectiveReturnSpeed = s.tempReturnSpeed / insulationFactor;
+
+      if (p1.temperature > s.ambientTemperature) {
+        p1.temperature = Math.max(s.ambientTemperature, p1.temperature - effectiveReturnSpeed);
+      } else if (p1.temperature < s.ambientTemperature) {
+        p1.temperature = Math.min(s.ambientTemperature, p1.temperature + effectiveReturnSpeed);
+      }
+
+      p1.viscosity = 1 - p1.temperature * 0.75;
+      p1.localDensity = neighbors; // Store for other physics if needed
     }
 
-    // 2. Dynamic Spring Management (Temperature-based bonding & snapping)
+    // 3. Dynamic Spring Management (Temperature-based bonding & snapping)
     // Remove springs where particles are too hot OR stretched too far
     state.springs = state.springs.filter(spring => {
       const p1 = particles[spring.p1];
@@ -80,7 +132,7 @@ export class PhysicsEngine {
       }
     }
 
-    // 3. Apply External Forces (Gravity & Brownian motion) with phase-based mass
+    // 4. Apply External Forces (Gravity & Brownian motion) with phase-based mass
     for (const p of particles) {
       if (p.isFixed) continue;
       
@@ -109,7 +161,7 @@ export class PhysicsEngine {
       p.vel.y += (Math.random() - 0.5) * smoothing;
     }
 
-    // 4. Spring constraints (Stability & Damping)
+    // 5. Spring constraints (Stability & Damping)
     for (const spring of state.springs) {
       const p1 = particles[spring.p1];
       const p2 = particles[spring.p2];
@@ -150,7 +202,7 @@ export class PhysicsEngine {
       if (!p2.isFixed) { p2.force.x -= fx; p2.force.y -= fy; }
     }
 
-    // 5. Integration
+    // 6. Integration
     for (const p of particles) {
       if (p.isFixed) continue;
       p.vel.x += p.force.x / p.mass;
@@ -171,7 +223,7 @@ export class PhysicsEngine {
       p.force = { x: 0, y: 0 };
     }
 
-    // 6. Collision with Walls
+    // 7. Collision with Walls
     for (const p of particles) {
       if (p.isFixed) continue;
       const buffer = 5;
@@ -205,20 +257,7 @@ export class PhysicsEngine {
       }
     }
 
-    // 7. Particle-Particle Collisions & Color Mixing (Spatial Hash Optimized)
-    const spacing = s.particleSpacing;
-    const cellSize = spacing * 2;
-    const grid = new Map();
-    
-    // Build spatial hash
-    particles.forEach((p, i) => {
-      const cx = Math.floor(p.pos.x / cellSize);
-      const cy = Math.floor(p.pos.y / cellSize);
-      const key = `${cx},${cy}`;
-      if (!grid.has(key)) grid.set(key, []);
-      grid.get(key).push(i);
-    });
-    
+    // 8. Particle-Particle Collisions & Color Mixing (Reuse previously built Spatial Hash)
     // Check collisions only within same/adjacent cells
     particles.forEach((p1, i) => {
       const cx = Math.floor(p1.pos.x / cellSize);
@@ -265,7 +304,7 @@ export class PhysicsEngine {
       }
     });
 
-    // 8. Generate Triangles (Soft Body Mesh)
+    // 9. Generate Triangles (Soft Body Mesh)
     state.triangles = [];
     if (state.showParticles) {
       // Only show triangles for frozen/sludge phases
@@ -290,7 +329,7 @@ export class PhysicsEngine {
       }
     }
 
-    // 9. Decay heat effects
+    // 10. Decay heat effects
     state.heatEffects = state.heatEffects.filter(e => {
       e.intensity *= 0.92;
       return e.intensity > 0.02;
