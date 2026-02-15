@@ -46,6 +46,30 @@ export class UIManager {
   }
 
   initGlobalControls() {
+    // Collapsible Logic
+    const sections = ['section-environment', 'section-simulation', 'section-danger'];
+    const isMobile = window.innerWidth < 768;
+
+    sections.forEach(id => {
+      const container = document.getElementById(id);
+      const header = container.querySelector('.section-header');
+      const content = container.querySelector('.section-content');
+      const chevron = container.querySelector('.chevron');
+
+      const toggle = (force) => {
+        const isCollapsed = force !== undefined ? !force : !content.classList.contains('collapsed');
+        content.classList.toggle('collapsed', isCollapsed);
+        chevron.classList.toggle('collapsed', isCollapsed);
+      };
+
+      header.onclick = () => toggle();
+
+      // Start collapsed on mobile
+      if (isMobile) {
+        toggle(false);
+      }
+    });
+
     // Ambient Temp Slider
     const ambientSlider = document.getElementById('slider-ambient');
     const ambientVal = document.getElementById('val-ambient');
