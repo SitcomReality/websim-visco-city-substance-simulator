@@ -34,9 +34,8 @@ export class PhysicsEngine {
       const cy = Math.floor(p1.pos.y / cellSize);
       
       let sumTemp = 0;
-      let rawNeighbors = 0;
-      let insulationWeight = 0;
-      const isGas = p1.temperature >= s.liquidToGasThreshold;
+      let neighbors = 0;
+      let sumRelY = 0;
 
       // Find neighbors to calculate local density and average temperature
       for (let dx = -1; dx <= 1; dx++) {
@@ -49,32 +48,42 @@ export class PhysicsEngine {
             const dSq = (p1.pos.x - p2.pos.x)**2 + (p1.pos.y - p2.pos.y)**2;
             if (dSq < cellSize * cellSize) {
               sumTemp += p2.temperature;
-              rawNeighbors++;
-              
-              // Vertical bias for gas insulation: neighbors above provide more cover
-              // than neighbors below, making the "belly" of the cloud cool faster.
-              let weight = 1.0;
-              if (isGas && (p2.pos.y > p1.pos.y)) {
-                weight = 0.35; 
-              }
-              insulationWeight += weight;
+              neighbors++;
+              sumRelY += (p2.pos.y - p1.pos.y);
             }
           }
         }
       }
 
       // Heat Sharing: Blend towards local average temperature
-      if (rawNeighbors > 0) {
-        const avgLocalTemp = sumTemp / rawNeighbors;
+      if (neighbors > 0) {
+        const avgLocalTemp = sumTemp / neighbors;
         const heatExchangeRate = 0.04; // How quickly particles equalize with neighbors
         p1.temperature = lerp(p1.temperature, avgLocalTemp, heatExchangeRate);
       }
 
-      // Insulation: More neighbors = slower return to ambient temperature.
-      // We add a deterministic variance for gas to create diffuse "pockets" of condensation.
-      const deterministicVariance = isGas ? (0.8 + 0.4 * Math.abs(Math.sin(i * 1.33))) : 1.0;
-      const insulationFactor = (1 + (insulationWeight * 1.8)) * deterministicVariance;
-      const effectiveReturnSpeed = s.tempReturnSpeed / insulationFactor;
+      // Insulation & Phase Dynamics
+      const isGas = p1.temperature >= s.liquidToGasThreshold;
+      const avgRelY = neighbors > 0 ? sumRelY / neighbors : 0;
+      
+      // Gas is less efficient at insulating itself than solids/liquids
+      let insulationPower = isGas ? 0.75 : 1.8;
+      let insulationFactor = 1 + (neighbors * insulationPower);
+
+      // Diffuse Condensation: 
+      // 1. If neighbors are mostly above (avgRelY < -2), p1 is at the bottom of the cloud.
+      // 2. Reduce insulation for those particles to let them cool and "rain".
+      if (isGas && avgRelY < -2) {
+        const verticalExposure = Math.min(1.5, Math.abs(avgRelY) / 12);
+        insulationFactor /= (1 + verticalExposure);
+      }
+
+      let effectiveReturnSpeed = s.tempReturnSpeed / insulationFactor;
+
+      // Stochastic fluctuation to prevent uniform outside-in collapse for gas
+      if (isGas) {
+        effectiveReturnSpeed *= (0.7 + Math.random() * 0.6);
+      }
 
       if (p1.temperature > s.ambientTemperature) {
         p1.temperature = Math.max(s.ambientTemperature, p1.temperature - effectiveReturnSpeed);
@@ -83,7 +92,7 @@ export class PhysicsEngine {
       }
 
       p1.viscosity = 1 - p1.temperature * 0.75;
-      p1.localDensity = rawNeighbors; // Store for other physics if needed
+      p1.localDensity = neighbors; // Store for other physics if needed
     }
 
     // 3. Dynamic Spring Management (Temperature-based bonding & snapping)
