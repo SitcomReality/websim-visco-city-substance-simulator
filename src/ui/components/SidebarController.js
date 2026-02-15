@@ -2,10 +2,83 @@ import { state } from 'state';
 
 export class SidebarController {
   constructor() {
+    this.render();
     this.initCollapsibles();
     this.initEnvironment();
     this.initSimulation();
     this.initDangerZone();
+  }
+
+  render() {
+    const sidebar = document.getElementById('sidebar');
+    sidebar.innerHTML = `
+        <!-- Branding (Desktop only) -->
+        <div class="hidden md:block">
+            <h1 class="text-lg font-bold text-neutral-200 tracking-tight flex items-center gap-2">
+                <span class="text-violet-500 text-xl">❖</span> Visco-City
+            </h1>
+            <p class="text-xs text-neutral-500 mt-1">Substance Simulator</p>
+        </div>
+
+        <!-- Global Environment -->
+        <div class="space-y-3 section-container" id="section-environment">
+            <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
+                <span>Environment</span>
+                <span class="chevron">▼</span>
+            </button>
+            <div class="section-content space-y-3">
+                <div class="bg-neutral-800/50 rounded-lg p-3 space-y-3 border border-neutral-800">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs text-neutral-400">Ambient Temp</label>
+                        <span id="val-ambient" class="text-xs font-mono text-violet-400">0.00</span>
+                    </div>
+                    <input id="slider-ambient" type="range" min="0" max="1" step="0.01" class="w-full h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-freeze" class="group flex items-center justify-center gap-2 px-3 py-2 rounded-lg font-medium text-xs bg-cyan-950/30 text-cyan-400 border border-cyan-900/50 hover:bg-cyan-900/50">
+                        <img src="/icons/crystal_blue.png" class="w-4 h-4 object-contain"> Freeze
+                    </button>
+                    <button id="btn-melt" class="group flex items-center justify-center gap-2 px-3 py-2 rounded-lg font-medium text-xs bg-orange-950/30 text-orange-400 border border-orange-900/50 hover:bg-orange-900/50">
+                        <img src="/icons/fire_red_orange.png" class="w-4 h-4 object-contain"> Melt
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- View & Sim Options -->
+        <div class="space-y-3 section-container" id="section-simulation">
+            <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
+                <span>Simulation</span>
+                <span class="chevron">▼</span>
+            </button>
+            <div class="section-content space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-toggle-particles" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">○ View</button>
+                    <button id="btn-toggle-heatmap" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">🌡️ Heat</button>
+                </div>
+                <button id="btn-pause" class="w-full px-3 py-2 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700 transition-all flex items-center justify-center gap-2">
+                    ⏸ Pause
+                </button>
+            </div>
+        </div>
+
+        <!-- Reset Actions -->
+        <div class="space-y-3 md:mt-auto pt-2 md:pt-4 border-t border-neutral-800 section-container" id="section-danger">
+            <button class="section-header w-full flex items-center justify-between text-[10px] md:text-xs font-bold text-neutral-500 uppercase tracking-wider group hover:text-neutral-300">
+                <span>Danger Zone</span>
+                <span class="chevron">▼</span>
+            </button>
+            <div class="section-content space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-clear-substance" class="px-3 py-2 rounded-lg text-xs text-red-400 bg-red-950/20 border border-red-900/30 hover:bg-red-900/40">Clear Matter</button>
+                    <button id="btn-clear-props" class="px-3 py-2 rounded-lg text-xs text-orange-400 bg-orange-950/20 border border-orange-900/30 hover:bg-orange-900/40">Clear Props</button>
+                </div>
+                <button id="btn-settings" class="group w-full px-3 py-2 rounded-lg text-xs text-neutral-400 bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 flex items-center justify-center gap-2">
+                    <img src="/icons/settings_cog.png" class="w-4 h-4 object-contain opacity-70 group-hover:opacity-100"> Settings
+                </button>
+            </div>
+        </div>
+    `;
   }
 
   initCollapsibles() {

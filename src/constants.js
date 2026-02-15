@@ -29,13 +29,13 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const TOOLS = [
-  { id: 'add', icon: '✚', label: 'Add substance' },
-  { id: 'erase_substance', icon: '🧹', label: 'Erase Substance' },
-  { id: 'erase_props', icon: '🗑️', label: 'Erase Props' },
-  { id: 'heat', icon: '🔥', label: 'Heat' },
-  { id: 'cool', icon: '❄', label: 'Cool' },
-  { id: 'grab', icon: '✋', label: 'Grab' },
-  { id: 'wall', icon: '▢', label: 'Wall' },
-  { id: 'heater', icon: '♨️', label: 'Heater' },
-  { id: 'cooler', icon: '🧊', label: 'Cooler' },
+  { id: 'add', icon: '/icons/plus_green.png', label: 'Add substance' },
+  { id: 'erase_substance', icon: '/icons/minus_red.png', label: 'Erase Substance' },
+  { id: 'erase_props', icon: '/icons/trash.png', label: 'Erase Props' },
+  { id: 'heat', icon: '/icons/fire_red_orange.png', label: 'Heat' },
+  { id: 'cool', icon: '/icons/crystal_blue.png', label: 'Cool' },
+  { id: 'grab', icon: '/icons/head_mischief_demon.png', label: 'Grab' },
+  { id: 'wall', icon: '/icons/diamond_green.png', label: 'Wall' },
+  { id: 'heater', icon: '/icons/coil_red.png', label: 'Heater' },
+  { id: 'cooler', icon: '/icons/coil_blue.png', label: 'Cooler' },
 ];

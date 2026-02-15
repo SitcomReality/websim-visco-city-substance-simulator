@@ -13,8 +13,8 @@ export class ToolController {
     
     const createBtn = (tool) => {
       const btn = document.createElement('button');
-      btn.className = `tool-btn w-8 h-8 md:w-11 md:h-11 rounded-lg flex items-center justify-center text-lg md:text-xl transition-all text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 border border-transparent`;
-      btn.innerHTML = tool.icon;
+      btn.className = `tool-btn w-9 h-9 md:w-11 md:h-11 rounded-lg flex items-center justify-center transition-all bg-neutral-800/20 hover:bg-neutral-800/60 border border-white/5 overflow-hidden group`;
+      btn.innerHTML = `<img src="${tool.icon}" class="w-6 h-6 md:w-7 md:h-7 object-contain opacity-70 group-hover:opacity-100 transition-opacity" alt="${tool.label}">`;
       btn.title = tool.label;
       btn.onclick = () => {
         state.tool = tool.id;
@@ -40,12 +40,17 @@ export class ToolController {
   updateToolUI() {
     document.querySelectorAll('.tool-btn').forEach(btn => {
       const active = btn.dataset.id === state.tool;
+      const img = btn.querySelector('img');
       if (active) {
-          btn.classList.add('bg-violet-600', 'text-white', 'shadow-lg');
-          btn.classList.remove('text-neutral-400', 'hover:bg-neutral-800');
+          btn.classList.add('bg-violet-600/80', 'border-violet-400', 'shadow-[0_0_15px_rgba(124,58,237,0.3)]');
+          btn.classList.remove('bg-neutral-800/20');
+          if (img) img.classList.add('opacity-100', 'scale-110');
+          if (img) img.classList.remove('opacity-70');
       } else {
-          btn.classList.remove('bg-violet-600', 'text-white', 'shadow-lg');
-          btn.classList.add('text-neutral-400', 'hover:bg-neutral-800');
+          btn.classList.remove('bg-violet-600/80', 'border-violet-400', 'shadow-[0_0_15px_rgba(124,58,237,0.3)]');
+          btn.classList.add('bg-neutral-800/20');
+          if (img) img.classList.remove('opacity-100', 'scale-110');
+          if (img) img.classList.add('opacity-70');
       }
     });
 

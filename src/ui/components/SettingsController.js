@@ -3,8 +3,25 @@ import { DEFAULT_SETTINGS } from 'constants';
 
 export class SettingsController {
   constructor() {
+    this.render();
     this.initSettings();
     this.setupModalEvents();
+  }
+
+  render() {
+    const modal = document.getElementById('settings-modal');
+    modal.innerHTML = `
+        <div class="bg-neutral-900 rounded-2xl p-6 w-full max-w-md max-h-[85vh] overflow-y-auto shadow-2xl border border-neutral-700 custom-scrollbar">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-xl font-bold text-white">Physics Settings</h2>
+                <button id="btn-close-settings" class="text-neutral-400 hover:text-white text-2xl px-2">×</button>
+            </div>
+            <div id="settings-controls" class="space-y-5">
+                <!-- Settings sliders injected here -->
+            </div>
+            <button id="btn-reset-settings" class="w-full mt-6 py-3 rounded-xl bg-neutral-700 hover:bg-neutral-600 text-neutral-300 font-medium transition-colors">Reset to Defaults</button>
+        </div>
+    `;
   }
 
   setupModalEvents() {
