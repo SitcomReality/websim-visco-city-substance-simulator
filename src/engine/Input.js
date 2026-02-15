@@ -9,7 +9,17 @@ export class InputHandler {
   setupListeners() {
     const canvas = state.canvas;
     
-    const handleMove = (x, y) => {
+    const getLocalCoords = (clientX, clientY) => {
+      const rect = state.canvas.getBoundingClientRect();
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    };
+
+    const handleMove = (clientX, clientY) => {
+      const { x, y } = getLocalCoords(clientX, clientY);
+      
       state.mouse.lastX = state.mouse.x;
       state.mouse.lastY = state.mouse.y;
       state.mouse.x = x;
@@ -27,7 +37,10 @@ export class InputHandler {
     });
 
     window.addEventListener('mousemove', (e) => {
-      handleMove(e.clientX, e.clientY);
+      // Only track if over canvas or dragging
+      if (e.target === canvas || state.mouse.pressed) {
+          handleMove(e.clientX, e.clientY);
+      }
     });
 
     window.addEventListener('mouseup', () => {
@@ -48,7 +61,8 @@ export class InputHandler {
     canvas.addEventListener('touchmove', (e) => {
       const t = e.touches[0];
       handleMove(t.clientX, t.clientY);
-      e.preventDefault();
+      // Only prevent default if interacting with canvas
+      if (e.cancelable && (e.target === canvas || state.mouse.pressed)) e.preventDefault();
     }, { passive: false });
 
     canvas.addEventListener('touchend', () => {

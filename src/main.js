@@ -19,32 +19,56 @@ class App {
     state.canvas = document.getElementById('simulation-canvas');
     state.ctx = state.canvas.getContext('2d');
     
+    const container = document.getElementById('canvas-container');
+
     const resize = () => {
-      state.canvas.width = window.innerWidth;
-      state.canvas.height = window.innerHeight;
-      this.initWalls();
+      const rect = container.getBoundingClientRect();
+      state.canvas.width = rect.width;
+      state.canvas.height = rect.height;
+      
+      // Update walls if simulation hasn't started or just to keep boundaries correct
+      // Note: In a persistent world, resizing might clip particles. 
+      // For now we just reset the boundary walls but keep particles.
+      this.updateBoundaryWalls();
     };
     
-    window.addEventListener('resize', resize);
+    // ResizeObserver is better for container-based resizing
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    
+    // Initial size
     resize();
   }
 
-  initWalls() {
+  updateBoundaryWalls() {
     const wallThickness = 20;
     const w = state.canvas.width;
     const h = state.canvas.height;
-    // Main boundary wall
-    state.walls = [
-      { 
+    
+    // Create or update boundary wall (index 0 usually, but let's be safe and store reference or ID if we were complex)
+    // For this simple app, we can assume the first wall in the array IS the boundary if we clear and init.
+    // However, user might have drawn walls. Let's filter out the "boundary" wall if we can identify it, 
+    // or just assume we don't want to break user walls. 
+    // Easier approach: The boundary is not in the user array, handled separately? 
+    // No, Physics.js iterates state.walls. 
+    // Let's just REPLACE the first wall if it looks like a boundary, or clear walls if empty.
+    
+    const boundary = { 
         points: [
           { x: wallThickness, y: wallThickness }, 
           { x: w - wallThickness, y: wallThickness }, 
           { x: w - wallThickness, y: h - wallThickness }, 
           { x: wallThickness, y: h - wallThickness }
         ], 
-        color: '#333' 
-      }
-    ];
+        color: '#333',
+        isBoundary: true
+      };
+
+    if (state.walls.length > 0 && state.walls[0].isBoundary) {
+        state.walls[0] = boundary;
+    } else {
+        state.walls.unshift(boundary);
+    }
   }
 
   loop() {
