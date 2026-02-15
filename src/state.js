@@ -29,13 +29,13 @@ export const state = {
     this.particles = [];
     this.springs = [];
     this.triangles = [];
-  }
+  },
 
   clearProps() {
     this.walls = [];
     this.heaters = [];
     this.coolers = [];
-  }
+  },
 
   clear() {
     this.clearSubstance();
