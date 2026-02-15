@@ -11,13 +11,15 @@ export class PhysicsEngine {
     const wallThickness = 20;
     const width = state.canvas.width;
     const height = state.canvas.height;
-
-    // 1. Spatial Hash & Neighborhood Analysis
     const spacing = s.particleSpacing;
+
+    // Physics sub-stepping for stability
+    const subSteps = 2;
+    const dt = 1.0 / subSteps;
+
+    // Build spatial hash once per frame to save performance
     const cellSize = spacing * 2.2;
     const grid = new Map();
-    
-    // Build spatial hash for the entire update
     particles.forEach((p, i) => {
       const cx = Math.floor(p.pos.x / cellSize);
       const cy = Math.floor(p.pos.y / cellSize);
@@ -26,8 +28,7 @@ export class PhysicsEngine {
       grid.get(key).push(i);
     });
 
-    // 2. Local Heat Exchange & Insulation Logic
-    // Particles share temperature with neighbors and insulate the core of clumps
+    // 1. Pre-computation (Thermal & Neighbors) - Done once per frame
     for (let i = 0; i < particles.length; i++) {
       const p1 = particles[i];
       const cx = Math.floor(p1.pos.x / cellSize);
@@ -103,10 +104,10 @@ export class PhysicsEngine {
       }
 
       p1.viscosity = 1 - p1.temperature * 0.75;
-      p1.localDensity = neighbors; // Store for other physics if needed
+      p1.localDensity = neighbors;
     }
 
-    // 3. Dynamic Spring Management (Temperature-based bonding & snapping)
+    // 2. Dynamic Spring Management (Temperature-based bonding & snapping)
     // Remove springs where particles are too hot OR stretched too far
     state.springs = state.springs.filter(spring => {
       const p1 = particles[spring.p1];
@@ -164,156 +165,126 @@ export class PhysicsEngine {
       }
     }
 
-    // 4. Apply External Forces (Gravity & Brownian motion)
-    for (const p of particles) {
-      if (p.isFixed) continue;
-      
-      if (p.temperature >= s.liquidToGasThreshold) {
-        // Gas phase: rises. Hotter gas is lighter and rises faster.
-        const gasTempRange = 1.0 - s.liquidToGasThreshold;
-        const normalizedGasTemp = (p.temperature - s.liquidToGasThreshold) / gasTempRange;
-        const buoyancyFactor = 0.5 + normalizedGasTemp * 1.5;
-        p.force.y -= s.gravity * p.mass * buoyancyFactor;
-      } else {
-        // Solid, Sludge, and Liquid: fall at the same speed (consistent gravity).
-        // We use p.mass directly so acceleration (force/mass) is always exactly s.gravity.
-        p.force.y += s.gravity * p.mass;
-      }
-      
-      const smoothing = p.temperature * 0.3;
-      p.vel.x += (Math.random() - 0.5) * smoothing;
-      p.vel.y += (Math.random() - 0.5) * smoothing;
-    }
+    // 3. Integration & Constraint Solving with Sub-stepping
+    const damping = Math.pow(s.damping, dt);
+    const particleRadius = 8.5; // Collision radius for particles vs walls
 
-    // 5. Spring constraints (Stability & Damping)
-    for (const spring of state.springs) {
-      const p1 = particles[spring.p1];
-      const p2 = particles[spring.p2];
-      if (!p1 || !p2) continue;
-
-      const dx = p2.pos.x - p1.pos.x;
-      const dy = p2.pos.y - p1.pos.y;
-      const d = Math.sqrt(dx * dx + dy * dy) + 0.001; // Epsilon for stability
-
-      const maxStretch = spring.restLength * s.springStretchLimit;
-      const effectiveRestLength = Math.max(spring.restLength * 0.5, Math.min(spring.restLength, maxStretch));
-      const diff = (d - effectiveRestLength) / d;
-      
-      const avgTemp = (p1.temperature + p2.temperature) / 2;
-      const stiffness = (spring.stiffness || s.springStiffness) * (1 - avgTemp * 0.7);
-      
-      // Hooke's Law: Force proportional to displacement
-      let fx = dx * diff * stiffness;
-      let fy = dy * diff * stiffness;
-
-      // Internal Spring Damping: Damp relative velocity to prevent high-frequency jitter
-      const rvx = p2.vel.x - p1.vel.x;
-      const rvy = p2.vel.y - p1.vel.y;
-      const dampFactor = stiffness * 0.6; 
-      fx += rvx * dampFactor;
-      fy += rvy * dampFactor;
-
-      // Clamp force per-spring to prevent explosions
-      const maxF = 15;
-      const fMagSq = fx * fx + fy * fy;
-      if (fMagSq > maxF * maxF) {
-        const fMag = Math.sqrt(fMagSq);
-        fx = (fx / fMag) * maxF;
-        fy = (fy / fMag) * maxF;
+    for (let step = 0; step < subSteps; step++) {
+      // 3a. Forces & Spring Constraints
+      for (const p of particles) {
+        if (p.isFixed) continue;
+        
+        if (p.temperature >= s.liquidToGasThreshold) {
+          const buoyancyFactor = 0.5 + ((p.temperature - s.liquidToGasThreshold) / (1 - s.liquidToGasThreshold)) * 1.5;
+          p.force.y -= s.gravity * p.mass * buoyancyFactor;
+        } else {
+          p.force.y += s.gravity * p.mass;
+        }
+        
+        const smoothing = p.temperature * 0.3;
+        p.vel.x += (Math.random() - 0.5) * smoothing * dt;
+        p.vel.y += (Math.random() - 0.5) * smoothing * dt;
       }
 
-      if (!p1.isFixed) { p1.force.x += fx; p1.force.y += fy; }
-      if (!p2.isFixed) { p2.force.x -= fx; p2.force.y -= fy; }
-    }
+      for (const spring of state.springs) {
+        const p1 = particles[spring.p1];
+        const p2 = particles[spring.p2];
+        if (!p1 || !p2) continue;
 
-    // 6. Integration
-    for (const p of particles) {
-      if (p.isFixed) continue;
-      p.vel.x += p.force.x / p.mass;
-      p.vel.y += p.force.y / p.mass;
-      
-      // Uniform damping for all phases to ensure consistent terminal velocity for a given gravity.
-      // Thermal buoyancy handles sorting in pools, not acceleration discrepancy.
-      p.vel.x *= s.damping;
-      p.vel.y *= s.damping;
-      
-      const speed = Math.sqrt(p.vel.x**2 + p.vel.y**2);
-      if (speed > s.maxVelocity) {
-        p.vel.x = (p.vel.x / speed) * s.maxVelocity;
-        p.vel.y = (p.vel.y / speed) * s.maxVelocity;
+        const dx = p2.pos.x - p1.pos.x;
+        const dy = p2.pos.y - p1.pos.y;
+        const dSq = dx * dx + dy * dy + 0.001;
+        const d = Math.sqrt(dSq);
+        const diff = (d - spring.restLength) / d;
+        const avgTemp = (p1.temperature + p2.temperature) / 2;
+        const stiffness = (spring.stiffness || s.springStiffness) * (1 - avgTemp * 0.7);
+        
+        const fx = dx * diff * stiffness;
+        const fy = dy * diff * stiffness;
+
+        if (!p1.isFixed) { p1.force.x += fx * dt; p1.force.y += fy * dt; }
+        if (!p2.isFixed) { p2.force.x -= fx * dt; p2.force.y -= fy * dt; }
       }
-      
-      p.pos.x += p.vel.x;
-      p.pos.y += p.vel.y;
-      p.force = { x: 0, y: 0 };
-    }
 
-    // 7. Collision with Walls, Heaters, Coolers
-    for (const p of particles) {
-      if (p.isFixed) continue;
-      const buffer = 5;
-      if (p.pos.x < wallThickness + buffer) { p.pos.x = wallThickness + buffer; p.vel.x *= -0.4; }
-      if (p.pos.x > width - wallThickness - buffer) { p.pos.x = width - wallThickness - buffer; p.vel.x *= -0.4; }
-      if (p.pos.y < wallThickness + buffer) { p.pos.y = wallThickness + buffer; p.vel.y *= -0.4; }
-      if (p.pos.y > height - wallThickness - buffer) { p.pos.y = height - wallThickness - buffer; p.vel.y *= -0.25; }
-
-      // Helper function for edge collision
-      const handleEdgeCollision = (obj, isHeater, isCooler) => {
-        for (let i = 0; i < obj.points.length; i++) {
-          const p1 = obj.points[i];
-          const p2 = obj.points[(i + 1) % obj.points.length];
-          const edge = { x: p2.x - p1.x, y: p2.y - p1.y };
-          const edgeLen = Math.sqrt(edge.x**2 + edge.y**2);
-          const edgeNorm = { x: -edge.y / edgeLen, y: edge.x / edgeLen };
-          const toP = { x: p.pos.x - p1.x, y: p.pos.y - p1.y };
-          const dot = toP.x * edgeNorm.x + toP.y * edgeNorm.y;
+      // 3b. Velocity Integration & Wall Collisions
+      for (const p of particles) {
+        if (!p.isFixed) {
+          p.vel.x += (p.force.x / p.mass);
+          p.vel.y += (p.force.y / p.mass);
+          p.vel.x *= damping;
+          p.vel.y *= damping;
           
-          const checkDist = 25;
-          if (Math.abs(dot) < checkDist) {
-            const along = (toP.x * edge.x + toP.y * edge.y) / (edgeLen * edgeLen);
-            if (along >= 0 && along <= 1) {
-              // Apply heating/cooling for heaters/coolers
-              if (isHeater && Math.abs(dot) < 15) {
-                p.temperature = Math.min(1, p.temperature + 0.015);
-              } else if (isCooler && Math.abs(dot) < 15) {
-                p.temperature = Math.max(0, p.temperature - 0.015);
-              }
-              
-              // Solid collision (push particle away)
-              if (Math.abs(dot) < 12) {
-                p.pos.x -= edgeNorm.x * (12 - Math.abs(dot)) * Math.sign(dot);
-                p.pos.y -= edgeNorm.y * (12 - Math.abs(dot)) * Math.sign(dot);
-                const vel = Math.sqrt(p.vel.x**2 + p.vel.y**2);
-                const velDotNorm = p.vel.x * edgeNorm.x + p.vel.y * edgeNorm.y;
-                if (velDotNorm * Math.sign(dot) < 0) {
-                  p.vel.x -= 1.4 * velDotNorm * edgeNorm.x;
-                  p.vel.y -= 1.4 * velDotNorm * edgeNorm.y;
-                  p.vel.x *= 0.6;
-                  p.vel.y *= 0.6;
-                }
-              }
+          const speed = Math.sqrt(p.vel.x**2 + p.vel.y**2);
+          if (speed > s.maxVelocity) {
+            p.vel.x = (p.vel.x / speed) * s.maxVelocity;
+            p.vel.y = (p.vel.y / speed) * s.maxVelocity;
+          }
+          
+          p.pos.x += p.vel.x * dt;
+          p.pos.y += p.vel.y * dt;
+        }
+        p.force = { x: 0, y: 0 };
+
+        // Boundary Collisions
+        const b = 5;
+        if (p.pos.x < wallThickness + b) { p.pos.x = wallThickness + b; p.vel.x *= -0.3; }
+        if (p.pos.x > width - wallThickness - b) { p.pos.x = width - wallThickness - b; p.vel.x *= -0.3; }
+        if (p.pos.y < wallThickness + b) { p.pos.y = wallThickness + b; p.vel.y *= -0.3; }
+        if (p.pos.y > height - wallThickness - b) { p.pos.y = height - wallThickness - b; p.vel.y *= -0.2; }
+
+        // Object Collisions (Wall/Heater/Cooler)
+        const handleEdgeCollision = (obj, isHeater, isCooler) => {
+          for (let i = 0; i < obj.points.length; i++) {
+            const p1 = obj.points[i];
+            const p2 = obj.points[(i + 1) % obj.points.length];
+            const edge = { x: p2.x - p1.x, y: p2.y - p1.y };
+            const edgeLenSq = edge.x**2 + edge.y**2;
+            if (edgeLenSq < 1) continue;
+            
+            const edgeLen = Math.sqrt(edgeLenSq);
+            const edgeNorm = { x: -edge.y / edgeLen, y: edge.x / edgeLen };
+            const toP = { x: p.pos.x - p1.x, y: p.pos.y - p1.y };
+            
+            const dot = toP.x * edgeNorm.x + toP.y * edgeNorm.y;
+            const along = (toP.x * edge.x + toP.y * edge.y) / edgeLenSq;
+            
+            if (along >= 0 && along <= 1 && Math.abs(dot) < particleRadius * 1.5) {
+               const penetration = particleRadius - Math.abs(dot);
+               if (penetration > 0) {
+                 const sign = Math.sign(dot);
+                 // Reposition
+                 p.pos.x += edgeNorm.x * penetration * sign;
+                 p.pos.y += edgeNorm.y * penetration * sign;
+
+                 // Reflect Velocity
+                 const vDotN = p.vel.x * edgeNorm.x + p.vel.y * edgeNorm.y;
+                 if (vDotN * sign < 0) {
+                    const bounce = 0.15;
+                    const friction = 0.96;
+                    const vnX = edgeNorm.x * vDotN;
+                    const vnY = edgeNorm.y * vDotN;
+                    const vtX = p.vel.x - vnX;
+                    const vtY = p.vel.y - vnY;
+                    p.vel.x = vtX * friction - vnX * bounce;
+                    p.vel.y = vtY * friction - vnY * bounce;
+                 }
+
+                 // Heat Exchange
+                 if (isHeater) p.temperature = Math.min(1, p.temperature + 0.02 * dt);
+                 else if (isCooler) p.temperature = Math.max(0, p.temperature - 0.02 * dt);
+               }
             }
           }
-        }
-      };
+        };
 
-      // Custom walls (solid only)
-      for (const wall of state.walls) {
-        handleEdgeCollision(wall, false, false);
-      }
-      
-      // Heaters (solid + heat)
-      for (const heater of state.heaters) {
-        handleEdgeCollision(heater, true, false);
-      }
-      
-      // Coolers (solid + cool)
-      for (const cooler of state.coolers) {
-        handleEdgeCollision(cooler, false, true);
+        state.walls.forEach(w => handleEdgeCollision(w, false, false));
+        state.heaters.forEach(h => handleEdgeCollision(h, true, false));
+        state.coolers.forEach(c => handleEdgeCollision(c, false, true));
       }
     }
 
-    // 8. Particle-Particle Collisions & Color Mixing (Reuse previously built Spatial Hash)
+    // 4. Particle-Particle Collisions (Run once at full precision using the hash)
+
     // Check collisions only within same/adjacent cells
     particles.forEach((p1, i) => {
       const cx = Math.floor(p1.pos.x / cellSize);
@@ -367,7 +338,7 @@ export class PhysicsEngine {
       }
     });
 
-    // 9. Generate Triangles (Soft Body Mesh)
+    // 5. Generate Triangles (Soft Body Mesh)
     state.triangles = [];
     if (state.showParticles) {
       // Only show triangles for frozen/sludge phases
@@ -392,7 +363,7 @@ export class PhysicsEngine {
       }
     }
 
-    // 10. Decay heat effects
+    // 6. Decay heat effects
     state.heatEffects = state.heatEffects.filter(e => {
       e.intensity *= 0.92;
       return e.intensity > 0.02;
