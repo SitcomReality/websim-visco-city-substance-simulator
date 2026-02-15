@@ -43,16 +43,19 @@ export class UIManager {
   }
 
   updateToolUI() {
+    // Update button active states
+    document.querySelectorAll('.tool-btn').forEach(btn => {
       const active = btn.dataset.id === state.tool;
       btn.classList.toggle('bg-violet-600', active);
       btn.classList.toggle('text-white', active);
       btn.classList.toggle('shadow-lg', active);
     });
-    
+
+    // Update the floating indicator for heating/cooling tools
     const indicator = document.getElementById('tool-indicator');
     const dot = indicator.querySelector('.indicator-dot');
     const txt = indicator.querySelector('.indicator-text');
-    
+
     if (['heat', 'cool'].includes(state.tool)) {
       indicator.classList.remove('hidden');
       dot.className = `indicator-dot w-3 h-3 rounded-full animate-pulse ${state.tool === 'heat' ? 'bg-orange-500' : 'bg-cyan-500'}`;
