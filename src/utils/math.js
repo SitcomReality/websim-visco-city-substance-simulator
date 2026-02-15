@@ -7,10 +7,12 @@ export function dist(p1, p2) {
 }
 
 export function tempToHeatColor(temp) {
-  if (temp < 0.1) return `hsl(220, 80%, ${40 + temp * 200}%)`;
-  if (temp < 0.25) return `hsl(190, 70%, ${45 + temp * 100}%)`;
-  if (temp < 0.5) return `hsl(150, 60%, ${45 + temp * 60}%)`;
-  if (temp < 0.7) return `hsl(60, 80%, ${50 + temp * 30}%)`;
-  if (temp < 0.9) return `hsl(30, 90%, ${55 + temp * 15}%)`;
-  return `hsl(0, 80%, ${60 + temp * 20}%)`;
+  // Clamp temperature
+  temp = Math.max(0, Math.min(1, temp));
+  // Map cold (0) -> blue (hue ~220), hot (1) -> red (hue ~0)
+  const hue = 220 - 220 * temp;
+  // Make colder colors a bit darker, hotter colors a bit brighter
+  const lightness = 35 + temp * 35; // 35% -> 70%
+  const saturation = 85;
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 }
