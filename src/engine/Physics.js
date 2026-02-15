@@ -111,6 +111,16 @@ export class PhysicsEngine {
 
     // 6. Visual Post-processing
     SpringSystem.generateTriangles(state);
+    
+    // Update floating texts
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.y += ft.velY;
+      ft.life -= 0.02;
+      if (ft.life <= 0) {
+        state.floatingTexts.splice(i, 1);
+      }
+    }
     state.heatEffects = state.heatEffects.filter(e => {
       e.intensity *= 0.92;
       return e.intensity > 0.02;

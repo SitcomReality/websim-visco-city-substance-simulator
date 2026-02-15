@@ -1,4 +1,5 @@
 import { dist } from 'math';
+import { Economy } from '../input/Economy.js';
 
 /**
  * WheelSystem constants — tune these to adjust responsiveness, max torque,
@@ -29,7 +30,15 @@ export class WheelSystem {
       // Generation logic (reduced and thresholded)
       const speed = Math.abs(wheel.angularVel);
       if (speed > MIN_GENERATION_SPEED) {
-        state.electricity += speed * GENERATION_SCALE * dt;
+        const generated = speed * GENERATION_SCALE * dt;
+        state.electricity += generated;
+        
+        // Accumulate until we reach 1 unit to show floating text
+        wheel.accElectricity = (wheel.accElectricity || 0) + generated;
+        if (wheel.accElectricity >= 1) {
+          Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 40, "+1", "#22d3ee");
+          wheel.accElectricity -= 1;
+        }
       }
     }
   }

@@ -22,6 +22,7 @@ export const state = {
   drawStart: null, // For drawing walls/heaters/coolers
   wheels: [],
   electricity: 0,
+  floatingTexts: [],
   
   gameMode: null, // 'creative' or 'challenge'
   currency: 1000, // Starting currency for challenge mode

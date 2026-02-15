@@ -148,9 +148,10 @@ export class InputHandler {
         state.wheels.push({
             pos: { x: mouse.x, y: mouse.y },
             angle: 0,
-            angularVel: 0
+            angularVel: 0,
+            accElectricity: 0 // Track for floating text
         });
-        Economy.deductCost('wheel');
+        Economy.deductCost('wheel', 1, mouse.x, mouse.y);
         return;
     }
 
@@ -178,13 +179,13 @@ export class InputHandler {
         
         if (tool === 'wall') {
           state.walls.push(obj);
-          Economy.deductCost('wall', length);
+          Economy.deductCost('wall', length, mouse.x, mouse.y);
         } else if (tool === 'heater') {
           state.heaters.push(obj);
-          Economy.deductCost('heater');
+          Economy.deductCost('heater', 1, mouse.x, mouse.y);
         } else if (tool === 'cooler') {
           state.coolers.push(obj);
-          Economy.deductCost('cooler');
+          Economy.deductCost('cooler', 1, mouse.x, mouse.y);
         }
       }
     }

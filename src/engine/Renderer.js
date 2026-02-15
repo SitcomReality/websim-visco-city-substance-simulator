@@ -132,6 +132,7 @@ export class Renderer {
       this.drawContiguous();
     }
 
+    this.drawFloatingTexts();
     this.drawCursor();
   }
 
@@ -245,6 +246,20 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(p.pos.x, p.pos.y, size, 0, Math.PI*2); ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  drawFloatingTexts() {
+    const { ctx, floatingTexts } = state;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 14px monospace';
+    
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = ft.life;
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'start';
   }
 
   drawCursor() {

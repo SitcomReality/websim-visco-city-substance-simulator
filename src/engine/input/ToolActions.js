@@ -47,7 +47,7 @@ export class ToolActions {
       }
     }
     
-    Economy.deductCost('particle');
+    Economy.deductCost('particle', 1, mx, my);
   }
 
   static eraseSubstance(mx, my) {

@@ -20,7 +20,7 @@ export class Economy {
     return state.currency >= cost;
   }
 
-  static deductCost(type, length = 1) {
+  static deductCost(type, length = 1, x, y) {
     if (state.gameMode !== 'challenge') return;
     
     let cost = 0;
@@ -33,5 +33,20 @@ export class Economy {
     }
     
     state.currency -= cost;
+
+    if (x !== undefined && y !== undefined && cost > 0) {
+      this.spawnFloatingText(x, y, `-${cost}`, '#ef4444');
+    }
+  }
+
+  static spawnFloatingText(x, y, text, color) {
+    state.floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 1.0,
+      velY: -1.5
+    });
   }
 }
