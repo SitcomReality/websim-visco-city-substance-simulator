@@ -132,27 +132,20 @@ export class PhysicsEngine {
       }
     }
 
-    // 4. Apply External Forces (Gravity & Brownian motion) with phase-based mass
+    // 4. Apply External Forces (Gravity & Brownian motion)
     for (const p of particles) {
       if (p.isFixed) continue;
       
-      // Calculate effective mass based on temperature/phase
-      let effectiveMass = p.mass;
       if (p.temperature >= s.liquidToGasThreshold) {
-        // Gas phase: very light, floats upward
-        effectiveMass = p.mass * 0.15;
-        p.force.y -= s.gravity * effectiveMass * 1.5; // Negative gravity (buoyancy)
-      } else if (p.temperature >= s.softToLiquidThreshold) {
-        // Liquid phase: medium weight
-        effectiveMass = p.mass * 0.7;
-        p.force.y += s.gravity * effectiveMass;
-      } else if (p.temperature >= s.solidToSoftThreshold) {
-        // Sludge phase: heavy
-        effectiveMass = p.mass * 1.2;
-        p.force.y += s.gravity * effectiveMass;
+        // Gas phase: rises. Hotter gas is lighter and rises faster.
+        const gasTempRange = 1.0 - s.liquidToGasThreshold;
+        const normalizedGasTemp = (p.temperature - s.liquidToGasThreshold) / gasTempRange;
+        const buoyancyFactor = 0.5 + normalizedGasTemp * 1.5;
+        p.force.y -= s.gravity * p.mass * buoyancyFactor;
       } else {
-        // Frozen phase: heaviest
-        effectiveMass = p.mass * 1.5;
+        // Solid, Sludge, and Liquid: fall at the same speed (consistent gravity).
+        // Mass variation here only affects collision momentum, not fall velocity.
+        const effectiveMass = p.temperature < s.solidToSoftThreshold ? p.mass * 1.5 : p.mass;
         p.force.y += s.gravity * effectiveMass;
       }
       
@@ -287,6 +280,13 @@ export class PhysicsEngine {
               if (!p1.isFixed) { p1.pos.x -= nx * push; p1.pos.y -= ny * push; }
               if (!p2.isFixed) { p2.pos.x += nx * push; p2.pos.y += ny * push; }
               
+              // Thermal sorting: Hotter particles drift up, colder drift down when touching.
+              // This creates "buoyancy" within a pool or gas cloud.
+              const tempDiff = p1.temperature - p2.temperature;
+              const sortingStrength = 0.12; 
+              if (!p1.isFixed) p1.pos.y -= tempDiff * sortingStrength;
+              if (!p2.isFixed) p2.pos.y += tempDiff * sortingStrength;
+
               const v1 = 1 - p1.viscosity * 0.4;
               const v2 = 1 - p2.viscosity * 0.4;
               const blend = 0.08 * v1 * v2;
