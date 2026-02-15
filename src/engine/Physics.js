@@ -34,7 +34,9 @@ export class PhysicsEngine {
       const cy = Math.floor(p1.pos.y / cellSize);
       
       let sumTemp = 0;
-      let neighbors = 0;
+      let rawNeighbors = 0;
+      let insulationWeight = 0;
+      const isGas = p1.temperature >= s.liquidToGasThreshold;
 
       // Find neighbors to calculate local density and average temperature
       for (let dx = -1; dx <= 1; dx++) {
@@ -47,21 +49,31 @@ export class PhysicsEngine {
             const dSq = (p1.pos.x - p2.pos.x)**2 + (p1.pos.y - p2.pos.y)**2;
             if (dSq < cellSize * cellSize) {
               sumTemp += p2.temperature;
-              neighbors++;
+              rawNeighbors++;
+              
+              // Vertical bias for gas insulation: neighbors above provide more cover
+              // than neighbors below, making the "belly" of the cloud cool faster.
+              let weight = 1.0;
+              if (isGas && (p2.pos.y > p1.pos.y)) {
+                weight = 0.35; 
+              }
+              insulationWeight += weight;
             }
           }
         }
       }
 
       // Heat Sharing: Blend towards local average temperature
-      if (neighbors > 0) {
-        const avgLocalTemp = sumTemp / neighbors;
+      if (rawNeighbors > 0) {
+        const avgLocalTemp = sumTemp / rawNeighbors;
         const heatExchangeRate = 0.04; // How quickly particles equalize with neighbors
         p1.temperature = lerp(p1.temperature, avgLocalTemp, heatExchangeRate);
       }
 
-      // Insulation: More neighbors = slower return to ambient temperature
-      const insulationFactor = 1 + (neighbors * 1.8);
+      // Insulation: More neighbors = slower return to ambient temperature.
+      // We add a deterministic variance for gas to create diffuse "pockets" of condensation.
+      const deterministicVariance = isGas ? (0.8 + 0.4 * Math.abs(Math.sin(i * 1.33))) : 1.0;
+      const insulationFactor = (1 + (insulationWeight * 1.8)) * deterministicVariance;
       const effectiveReturnSpeed = s.tempReturnSpeed / insulationFactor;
 
       if (p1.temperature > s.ambientTemperature) {
@@ -71,7 +83,7 @@ export class PhysicsEngine {
       }
 
       p1.viscosity = 1 - p1.temperature * 0.75;
-      p1.localDensity = neighbors; // Store for other physics if needed
+      p1.localDensity = rawNeighbors; // Store for other physics if needed
     }
 
     // 3. Dynamic Spring Management (Temperature-based bonding & snapping)
