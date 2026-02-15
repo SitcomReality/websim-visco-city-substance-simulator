@@ -151,15 +151,17 @@ export class Renderer {
         
         // Draw stretchy connection
         const grad = ctx.createLinearGradient(p1.pos.x, p1.pos.y, p2.pos.x, p2.pos.y);
+        const connAlpha = 0.22 * stretchFactor;
         if (state.showHeatMap) {
-          const heatColor = tempToHeatColor(avgTemp, 0.6 * stretchFactor);
+          const heatColor = tempToHeatColor(avgTemp, connAlpha);
           grad.addColorStop(0, heatColor);
           grad.addColorStop(0.5, heatColor);
           grad.addColorStop(1, heatColor);
         } else {
-          grad.addColorStop(0, `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l}%, ${0.6 * stretchFactor})`);
-          grad.addColorStop(0.5, `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l + 5}%, ${0.7 * stretchFactor})`);
-          grad.addColorStop(1, `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l}%, ${0.6 * stretchFactor})`);
+          const hslStr = `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l}%, ${connAlpha})`;
+          grad.addColorStop(0, hslStr);
+          grad.addColorStop(0.5, `hsla(${avgColor.h}, ${avgColor.s}%, ${avgColor.l + 2}%, ${connAlpha * 1.2})`);
+          grad.addColorStop(1, hslStr);
         }
         
         ctx.strokeStyle = grad;
@@ -175,16 +177,24 @@ export class Renderer {
     // Draw particle blobs on top
     for (const p of state.particles) {
       const isGas = p.temperature >= state.settings.liquidToGasThreshold;
-      const size = isGas ? 35 + p.temperature * 15 : 28 + p.temperature * 12;
+      const size = isGas ? 40 + p.temperature * 10 : 32 + p.temperature * 8;
       const grad = ctx.createRadialGradient(p.pos.x, p.pos.y, 0, p.pos.x, p.pos.y, size);
       const color = COLORS[parseInt(p.color)];
-      const alpha = isGas ? 0.4 : 0.85;
+      
+      // Significantly lower alpha for additive blending to prevent "glare" washouts
+      const baseAlpha = isGas ? 0.12 : 0.3;
+      const hueShift = p.temperature * 20;
       
       if (state.showHeatMap) {
-        grad.addColorStop(0, tempToHeatColor(p.temperature, alpha));
+        grad.addColorStop(0, tempToHeatColor(p.temperature, baseAlpha));
+        grad.addColorStop(0.5, tempToHeatColor(p.temperature, baseAlpha * 0.4));
         grad.addColorStop(1, 'transparent');
       } else {
-        grad.addColorStop(0, `hsla(${color.h + p.temperature*30}, ${color.s}%, ${color.l + 10}%, ${alpha})`);
+        // Multi-stop gradient helps maintain core color saturation
+        const coreHsl = `hsla(${color.h + hueShift}, ${color.s}%, ${color.l}%, ${baseAlpha})`;
+        const midHsl = `hsla(${color.h + hueShift}, ${color.s}%, ${color.l}%, ${baseAlpha * 0.45})`;
+        grad.addColorStop(0, coreHsl);
+        grad.addColorStop(0.4, midHsl);
         grad.addColorStop(1, 'transparent');
       }
       ctx.fillStyle = grad;
