@@ -88,7 +88,8 @@ export class WheelSystem {
             
             // Compute torque from impulse (scaled down)
             const torque = (armX * (ny * j) - armY * (nx * j)) * PARTICLE_TORQUE_SCALE;
-            wheel.angularVel += torque / TORQUE_INERTIA;
+            // Torque sign inversion: subtract so impulse produces correct rotation direction
+            wheel.angularVel -= torque / TORQUE_INERTIA;
           }
         }
       }
