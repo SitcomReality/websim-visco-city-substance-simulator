@@ -48,6 +48,10 @@ export const state = {
   clear() {
     this.clearSubstance();
     this.clearProps();
+    this.electricity = 0;
+    this.currency = 1000;
+    this.floatingTexts = [];
+    this.heatEffects = [];
   },
 
   saveLevel() {

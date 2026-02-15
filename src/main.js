@@ -7,11 +7,12 @@ import { UIManager } from 'ui';
 class App {
   constructor() {
     this.initCanvas();
-    state.loadLevel();
     this.physics = new PhysicsEngine();
     this.renderer = new Renderer();
     this.input = new InputHandler();
-    this.ui = new UIManager();
+    this.ui = new UIManager(() => {
+      this.updateBoundaryWalls();
+    });
     
     this.loop();
   }

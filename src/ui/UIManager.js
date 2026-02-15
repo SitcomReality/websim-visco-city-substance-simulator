@@ -6,10 +6,11 @@ import { SettingsController } from './components/SettingsController.js';
 import { ModeSelector } from './components/ModeSelector.js';
 
 export class UIManager {
-  constructor() {
+  constructor(onReady) {
     // Show mode selector first
     new ModeSelector((mode) => {
       this.initUI();
+      if (onReady) onReady();
     });
   }
 
