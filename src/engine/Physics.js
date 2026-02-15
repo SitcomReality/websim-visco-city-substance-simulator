@@ -22,7 +22,42 @@ export class PhysicsEngine {
       p.viscosity = 1 - p.temperature * 0.75;
     }
 
-    // 2. Apply External Forces (Gravity & Brownies)
+    // 2. Dynamic Spring Management (Temperature-based bonding)
+    // Remove springs where particles are too hot
+    state.springs = state.springs.filter(spring => {
+      const p1 = particles[spring.p1];
+      const p2 = particles[spring.p2];
+      if (!p1 || !p2) return false;
+      const avgTemp = (p1.temperature + p2.temperature) / 2;
+      return avgTemp < s.softToLiquidThreshold;
+    });
+
+    // Create springs between cold particles that are close
+    // Only check occasionally for performance
+    if (Math.random() < 0.3) {
+      for (let i = 0; i < particles.length; i++) {
+        const p1 = particles[i];
+        if (p1.temperature > s.solidToSoftThreshold) continue;
+        
+        for (let j = i + 1; j < particles.length; j++) {
+          const p2 = particles[j];
+          if (p2.temperature > s.solidToSoftThreshold) continue;
+          
+          const d = dist(p1.pos, p2.pos);
+          if (d < 22 && d > 0) {
+            // Check if spring already exists
+            const exists = state.springs.some(sp => 
+              (sp.p1 === i && sp.p2 === j) || (sp.p1 === j && sp.p2 === i)
+            );
+            if (!exists) {
+              state.springs.push({ p1: i, p2: j, restLength: d, stiffness: s.springStiffness });
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Apply External Forces (Gravity & Brownies)
     for (const p of particles) {
       if (p.isFixed) continue;
       p.force.y += s.gravity * p.mass;
@@ -31,7 +66,7 @@ export class PhysicsEngine {
       p.vel.y += (Math.random() - 0.5) * smoothing;
     }
 
-    // 3. Spring constraints (Stability)
+    // 4. Spring constraints (Stability)
     for (const spring of state.springs) {
       const p1 = particles[spring.p1];
       const p2 = particles[spring.p2];
@@ -56,7 +91,7 @@ export class PhysicsEngine {
       if (!p2.isFixed) { p2.force.x -= fx; p2.force.y -= fy; }
     }
 
-    // 4. Integration
+    // 5. Integration
     for (const p of particles) {
       if (p.isFixed) continue;
       p.vel.x += p.force.x / p.mass;
@@ -77,7 +112,7 @@ export class PhysicsEngine {
       p.force = { x: 0, y: 0 };
     }
 
-    // 5. Collision with Walls
+    // 6. Collision with Walls
     for (const p of particles) {
       if (p.isFixed) continue;
       const buffer = 5;
@@ -111,7 +146,7 @@ export class PhysicsEngine {
       }
     }
 
-    // 6. Particle-Particle Collisions & Color Mixing
+    // 7. Particle-Particle Collisions & Color Mixing
     const spacing = s.particleSpacing;
     for (let i = 0; i < particles.length; i++) {
       for (let j = i + 1; j < particles.length; j++) {
@@ -147,7 +182,7 @@ export class PhysicsEngine {
       }
     }
 
-    // 7. Generate Triangles (Soft Body Mesh)
+    // 8. Generate Triangles (Soft Body Mesh)
     state.triangles = [];
     if (state.showParticles) {
       const liquidThreshold = s.softToLiquidThreshold;
@@ -172,7 +207,7 @@ export class PhysicsEngine {
       }
     }
 
-    // 8. Decay heat effects
+    // 9. Decay heat effects
     state.heatEffects = state.heatEffects.filter(e => {
       e.intensity *= 0.92;
       return e.intensity > 0.02;

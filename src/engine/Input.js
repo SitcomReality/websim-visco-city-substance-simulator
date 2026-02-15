@@ -109,13 +109,17 @@ export class InputHandler {
       };
       state.particles.push(p);
 
-      // Simple auto-spring link for new particles
+      // Simple auto-spring link for new particles (only if cold)
       const newIdx = state.particles.length - 1;
-      state.particles.forEach((other, oIdx) => {
-        if (newIdx === oIdx) return;
-        const d = dist(p.pos, other.pos);
-        if (d < 22) state.springs.push({ p1: newIdx, p2: oIdx, restLength: d });
-      });
+      if (p.temperature < s.solidToSoftThreshold) {
+        state.particles.forEach((other, oIdx) => {
+          if (newIdx === oIdx) return;
+          if (other.temperature < s.solidToSoftThreshold) {
+            const d = dist(p.pos, other.pos);
+            if (d < 22) state.springs.push({ p1: newIdx, p2: oIdx, restLength: d });
+          }
+        });
+      }
     }
   }
 
