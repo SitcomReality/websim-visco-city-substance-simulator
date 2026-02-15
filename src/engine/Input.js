@@ -116,7 +116,14 @@ export class InputHandler {
           if (newIdx === oIdx) return;
           if (other.temperature < s.solidToSoftThreshold) {
             const d = dist(p.pos, other.pos);
-            if (d < 22) state.springs.push({ p1: newIdx, p2: oIdx, restLength: d });
+            // Ensure restLength isn't too small to avoid singularities
+            if (d < s.particleSpacing * 1.5) {
+                state.springs.push({ 
+                    p1: newIdx, 
+                    p2: oIdx, 
+                    restLength: Math.max(d, s.particleSpacing * 0.9) 
+                });
+            }
           }
         });
       }
@@ -126,13 +133,18 @@ export class InputHandler {
   eraseParticles(mx, my) {
     const brush = state.settings.brushSize;
     state.particles = state.particles.filter(p => dist(p.pos, {x: mx, y: my}) > brush);
-    // Rebuild springs - simplistic but works for this demo
+    // Rebuild springs safely
     state.springs = [];
+    const spacing = state.settings.particleSpacing;
     state.particles.forEach((p1, i) => {
+      let bonds = 0;
       state.particles.forEach((p2, j) => {
-        if (i >= j) return;
+        if (i >= j || bonds > 4) return;
         const d = dist(p1.pos, p2.pos);
-        if (d < 22) state.springs.push({ p1: i, p2: j, restLength: d });
+        if (d < spacing * 1.4) {
+          state.springs.push({ p1: i, p2: j, restLength: Math.max(d, spacing * 0.9) });
+          bonds++;
+        }
       });
     });
   }

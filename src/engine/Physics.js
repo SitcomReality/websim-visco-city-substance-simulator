@@ -33,24 +33,29 @@ export class PhysicsEngine {
     });
 
     // Create springs between cold particles that are close
-    // Only check occasionally for performance
-    if (Math.random() < 0.3) {
-      for (let i = 0; i < particles.length; i++) {
+    // Only check occasionally for performance and limit bond density
+    if (Math.random() < 0.2) {
+      for (let i = 0; i < particles.length; i += 2) { // Optimized step
         const p1 = particles[i];
         if (p1.temperature > s.solidToSoftThreshold) continue;
         
+        // Count existing springs for p1 to prevent over-stiffening
+        let bondCount = 0;
+        for(const sp of state.springs) if(sp.p1 === i || sp.p2 === i) bondCount++;
+        if (bondCount > 6) continue;
+
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
           if (p2.temperature > s.solidToSoftThreshold) continue;
           
           const d = dist(p1.pos, p2.pos);
-          if (d < 22 && d > 0) {
-            // Check if spring already exists
-            const exists = state.springs.some(sp => 
-              (sp.p1 === i && sp.p2 === j) || (sp.p1 === j && sp.p2 === i)
-            );
+          if (d < s.particleSpacing * 1.5 && d > 0) {
+            const exists = state.springs.some(sp => (sp.p1 === i && sp.p2 === j) || (sp.p1 === j && sp.p2 === i));
             if (!exists) {
-              state.springs.push({ p1: i, p2: j, restLength: d, stiffness: s.springStiffness });
+              // Ensure restLength isn't too small to prevent "singularities"
+              const rest = Math.max(d, s.particleSpacing * 0.9);
+              state.springs.push({ p1: i, p2: j, restLength: rest, stiffness: s.springStiffness });
+              if (++bondCount > 6) break;
             }
           }
         }
@@ -66,7 +71,7 @@ export class PhysicsEngine {
       p.vel.y += (Math.random() - 0.5) * smoothing;
     }
 
-    // 4. Spring constraints (Stability)
+    // 4. Spring constraints (Stability & Damping)
     for (const spring of state.springs) {
       const p1 = particles[spring.p1];
       const p2 = particles[spring.p2];
@@ -74,18 +79,34 @@ export class PhysicsEngine {
 
       const dx = p2.pos.x - p1.pos.x;
       const dy = p2.pos.y - p1.pos.y;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d === 0) continue;
+      const d = Math.sqrt(dx * dx + dy * dy) + 0.001; // Epsilon for stability
 
       const maxStretch = spring.restLength * s.springStretchLimit;
-      const effectiveRestLength = Math.min(spring.restLength, maxStretch);
+      const effectiveRestLength = Math.max(spring.restLength * 0.5, Math.min(spring.restLength, maxStretch));
       const diff = (d - effectiveRestLength) / d;
       
       const avgTemp = (p1.temperature + p2.temperature) / 2;
-      const tempStiffness = s.springStiffness * (1 - avgTemp * 0.6);
+      const stiffness = (spring.stiffness || s.springStiffness) * (1 - avgTemp * 0.7);
       
-      const fx = dx * diff * tempStiffness;
-      const fy = dy * diff * tempStiffness;
+      // Hooke's Law: Force proportional to displacement
+      let fx = dx * diff * stiffness;
+      let fy = dy * diff * stiffness;
+
+      // Internal Spring Damping: Damp relative velocity to prevent high-frequency jitter
+      const rvx = p2.vel.x - p1.vel.x;
+      const rvy = p2.vel.y - p1.vel.y;
+      const dampFactor = stiffness * 0.6; 
+      fx += rvx * dampFactor;
+      fy += rvy * dampFactor;
+
+      // Clamp force per-spring to prevent explosions
+      const maxF = 15;
+      const fMagSq = fx * fx + fy * fy;
+      if (fMagSq > maxF * maxF) {
+        const fMag = Math.sqrt(fMagSq);
+        fx = (fx / fMag) * maxF;
+        fy = (fy / fMag) * maxF;
+      }
 
       if (!p1.isFixed) { p1.force.x += fx; p1.force.y += fy; }
       if (!p2.isFixed) { p2.force.x -= fx; p2.force.y -= fy; }
