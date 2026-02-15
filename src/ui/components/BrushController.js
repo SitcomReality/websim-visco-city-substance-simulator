@@ -25,12 +25,11 @@ export class BrushController {
     };
 
     const tempSlider = document.getElementById('brush-temp-quick');
+    const tempContainer = document.getElementById('brush-temp-container');
     tempSlider.value = state.settings.brushTemperature;
     
     if (state.gameMode === 'challenge') {
-      tempSlider.disabled = true;
-      tempSlider.style.opacity = '0.5';
-      tempSlider.style.cursor = 'not-allowed';
+      if (tempContainer) tempContainer.style.display = 'none';
     } else {
       tempSlider.oninput = (e) => {
         this.updateTempUI(parseFloat(e.target.value));

@@ -117,9 +117,12 @@ export class SidebarController {
 
     sections.forEach(id => {
       const container = document.getElementById(id);
+      if (!container) return;
       const header = container.querySelector('.section-header');
       const content = container.querySelector('.section-content');
       const chevron = container.querySelector('.chevron');
+
+      if (!header || !content || !chevron) return;
 
       const toggle = (force) => {
         const isCollapsed = force !== undefined ? !force : !content.classList.contains('collapsed');
@@ -137,7 +140,9 @@ export class SidebarController {
     const currencyValue = document.getElementById('currency-value');
     
     const updateCounters = () => {
-        powerValue.innerText = Math.floor(state.electricity).toLocaleString();
+        if (powerValue) {
+            powerValue.innerText = Math.floor(state.electricity).toLocaleString();
+        }
         if (currencyValue) {
             currencyValue.innerText = Math.floor(state.currency).toLocaleString();
         }
