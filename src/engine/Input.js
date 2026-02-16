@@ -2,6 +2,7 @@ import { state } from 'state';
 import { dist } from 'math';
 import { Economy } from './input/Economy.js';
 import { ToolActions } from './input/ToolActions.js';
+import { WheelSystem } from './physics/WheelSystem.js';
 
 /**
  * Manages raw user input (Mouse/Touch) and delegates actions to Economy and ToolActions.
@@ -169,7 +170,8 @@ export class InputHandler {
         
         state.activeManualWheel = mWheel;
         state.lastAutoClickTime = Date.now();
-        import('./physics/WheelSystem.js').then(m => m.WheelSystem.addManualImpulse(mWheel));
+        // Use the imported WheelSystem directly to ensure we operate on the same instance and set pulse immediately
+        WheelSystem.addManualImpulse(mWheel);
       }
     }
 
@@ -298,7 +300,8 @@ export class InputHandler {
             angle: 0,
             prevAngle: 0,
             angularVel: 0,
-            accAngle: 0
+            accAngle: 0,
+            pulse: 0
         });
         
         for(let ox=0; ox<2; ox++) {
