@@ -22,6 +22,7 @@ export class WheelSystem {
     for (const wheel of state.wheels) {
       // Ensure accumulator fields exist
       if (wheel.accAngle === undefined) wheel.accAngle = 0;
+      if (wheel.prevAngle === undefined) wheel.prevAngle = wheel.angle || 0;
 
       // Apply rotation
       wheel.angle += wheel.angularVel * dt;
@@ -29,21 +30,26 @@ export class WheelSystem {
       // Friction/Damping
       wheel.angularVel *= Math.pow(ANGULAR_DAMPING_BASE, dt * 60);
       
-      // Pure mathematical tracking of distance covered. 
-      // This is "unassailable" as it tracks every fractional movement, 
-      // ignoring speed/momentum entirely once the movement is computed.
-      const delta = wheel.angularVel * dt;
+      // Track actual rotation of the hub (which also moves the primary spoke)
+      let delta = wheel.angle - wheel.prevAngle;
+
+      // Normalize delta to [-PI, PI] to handle wraparound cleanly
+      const TWO_PI = Math.PI * 2;
+      if (delta > Math.PI) delta -= TWO_PI;
+      else if (delta < -Math.PI) delta += TWO_PI;
+
+      wheel.prevAngle = wheel.angle;
       wheel.accAngle += delta;
 
       let earned = 0;
       // Track full revolutions in either direction
-      while (wheel.accAngle >= Math.PI * 2) {
+      while (wheel.accAngle >= TWO_PI) {
         earned++;
-        wheel.accAngle -= Math.PI * 2;
+        wheel.accAngle -= TWO_PI;
       }
-      while (wheel.accAngle <= -Math.PI * 2) {
+      while (wheel.accAngle <= -TWO_PI) {
         earned++;
-        wheel.accAngle += Math.PI * 2;
+        wheel.accAngle += TWO_PI;
       }
 
       if (earned > 0) {
