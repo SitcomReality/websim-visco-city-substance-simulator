@@ -7,6 +7,13 @@ export function dist(p1, p2) {
 }
 
 /**
+ * Snaps a value to the nearest step.
+ */
+export function snap(val, step) {
+  return Math.round(val / step) * step;
+}
+
+/**
  * tempToHeatColor(temp, alpha = 1)
  * Returns an "rgba(r,g,b,a)" string mapping temp in [0..1] to a blue->red gradient.
  * Clamps temperature and supports alpha for use in gradients.

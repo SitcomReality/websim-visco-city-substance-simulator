@@ -182,7 +182,13 @@ export class InputHandler {
           });
         }
       }
-    } else if (['wall', 'heater', 'cooler', 'wheel'].includes(tool)) {
+    } else if (['wall', 'heater', 'cooler'].includes(tool)) {
+      const cellSize = state.grid.cellSize;
+      state.drawStart = { 
+        x: (Math.floor(worldMouse.x / cellSize) + 0.5) * cellSize,
+        y: (Math.floor(worldMouse.y / cellSize) + 0.5) * cellSize
+      };
+    } else if (tool === 'wheel') {
       state.drawStart = { x: worldMouse.x, y: worldMouse.y };
     }
   }
@@ -256,38 +262,17 @@ export class InputHandler {
       const length = Math.sqrt(dx * dx + dy * dy);
       
       if (length > cellSize * 0.5) {
-        // Determine angle and snap to allowed angles
-        let angle = Math.atan2(dy, dx);
+        // Find closest allowed angle
         const angles = [
-          0,                    // Horizontal right
-          Math.PI / 6,          // 30°
-          Math.PI / 4,          // 45°
-          Math.PI / 3,          // 60° (same as 180-30)
-          Math.PI / 2,          // 90° Vertical
-          2 * Math.PI / 3,      // 120°
-          3 * Math.PI / 4,      // 135°
-          5 * Math.PI / 6,      // 150°
-          Math.PI,              // 180° Horizontal left
-          -Math.PI / 6,         // -30°
-          -Math.PI / 4,         // -45°
-          -Math.PI / 3,         // -60°
-          -Math.PI / 2,         // -90°
-          -2 * Math.PI / 3,     // -120°
-          -3 * Math.PI / 4,     // -135°
-          -5 * Math.PI / 6      // -150°
+          0, Math.PI/6, Math.PI/4, Math.PI/3, Math.PI/2, 2*Math.PI/3, 3*Math.PI/4, 5*Math.PI/6, Math.PI,
+          -Math.PI/6, -Math.PI/4, -Math.PI/3, -Math.PI/2, -2*Math.PI/3, -3*Math.PI/4, -5*Math.PI/6
         ];
         
-        // Find closest allowed angle
-        let closestAngle = 0;
-        let minDiff = Math.PI * 2;
-        for (const a of angles) {
-          const diff = Math.abs(angle - a);
-          if (diff < minDiff) {
-            minDiff = diff;
-            closestAngle = a;
-          }
-        }
-        
+        let rawAngle = Math.atan2(dy, dx);
+        let closestAngle = angles.reduce((prev, curr) => {
+          return Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev;
+        });
+
         // Snap length to grid cell multiples
         const snappedLength = Math.round(length / cellSize) * cellSize;
         if (snappedLength < cellSize) return;

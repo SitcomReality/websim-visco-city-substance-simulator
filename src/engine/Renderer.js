@@ -346,23 +346,48 @@ export class Renderer {
     } else if (['wall', 'heater', 'cooler'].includes(tool)) {
       // Draw preview line when dragging
       if (drawStart && state.mouse.pressed) {
-        ctx.setLineDash([5, 5]);
-        ctx.lineWidth = 20;
-        ctx.lineCap = 'round';
-        if (tool === 'wall') ctx.strokeStyle = '#3a3a4a';
-        else if (tool === 'heater') ctx.strokeStyle = '#ff6600';
-        else if (tool === 'cooler') ctx.strokeStyle = '#00ccff';
+        const dx = mouse.x - drawStart.x;
+        const dy = mouse.y - drawStart.y;
+        const length = Math.sqrt(dx * dx + dy * dy);
+        const cellSize = state.grid.cellSize;
+        const snappedLength = Math.round(length / cellSize) * cellSize;
         
+        const angles = [
+          0, Math.PI/6, Math.PI/4, Math.PI/3, Math.PI/2, 2*Math.PI/3, 3*Math.PI/4, 5*Math.PI/6, Math.PI,
+          -Math.PI/6, -Math.PI/4, -Math.PI/3, -Math.PI/2, -2*Math.PI/3, -3*Math.PI/4, -5*Math.PI/6
+        ];
+        let rawAngle = Math.atan2(dy, dx);
+        let closestAngle = angles.reduce((prev, curr) => {
+          return Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev;
+        });
+
+        const endX = drawStart.x + Math.cos(closestAngle) * snappedLength;
+        const endY = drawStart.y + Math.sin(closestAngle) * snappedLength;
+
+        const thickness = cellSize;
+        const nx = -Math.sin(closestAngle);
+        const ny = Math.cos(closestAngle);
+
+        const pts = [
+          { x: drawStart.x + nx * thickness/2, y: drawStart.y + ny * thickness/2 },
+          { x: endX + nx * thickness/2, y: endY + ny * thickness/2 },
+          { x: endX - nx * thickness/2, y: endY - ny * thickness/2 },
+          { x: drawStart.x - nx * thickness/2, y: drawStart.y - ny * thickness/2 },
+        ];
+
+        ctx.fillStyle = tool === 'wall' ? 'rgba(58, 58, 74, 0.4)' : tool === 'heater' ? 'rgba(255, 102, 0, 0.4)' : 'rgba(0, 204, 255, 0.4)';
+        ctx.strokeStyle = tool === 'wall' ? '#3a3a4a' : tool === 'heater' ? '#ff6600' : '#00ccff';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(drawStart.x, drawStart.y);
-        ctx.lineTo(mouse.x, mouse.y);
+        ctx.moveTo(pts[0].x, pts[0].y);
+        pts.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
-        ctx.setLineDash([]);
 
         // Challenge mode cost preview
         if (state.gameMode === 'challenge') {
-          const length = dist(drawStart, mouse);
-          const cost = Economy.getCost(tool, length);
+          const cost = Economy.getCost(tool, snappedLength);
           ctx.font = 'bold 16px monospace';
           ctx.textAlign = 'left';
           ctx.fillStyle = state.currency >= cost ? '#fbbf24' : '#ef4444';
