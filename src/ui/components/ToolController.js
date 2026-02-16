@@ -40,7 +40,7 @@ export class ToolController {
     };
 
     const manipTools = ['add', 'heat', 'cool', 'grab', 'erase_substance'];
-    const propTools = ['wall', 'wheel', 'heater', 'cooler', 'erase_props'];
+    const propTools = ['wall', 'wheel', 'manual_wheel', 'heater', 'cooler', 'erase_props'];
 
     TOOLS.forEach(tool => {
         const btn = createBtn(tool);
