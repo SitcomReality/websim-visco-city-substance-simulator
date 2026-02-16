@@ -66,7 +66,18 @@ export class WheelSystem {
     }
 
     // Manual Crank Generators
+    const now = Date.now();
     for (const mWheel of state.manualWheels) {
+      // Auto-click logic
+      if (state.activeManualWheel === mWheel && (now - state.lastAutoClickTime) >= 500) {
+        this.addManualImpulse(mWheel);
+        state.lastAutoClickTime = now;
+      }
+
+      // Visual pulse decay
+      if (mWheel.pulse > 0) mWheel.pulse -= 0.1 * dt * 60;
+      if (mWheel.pulse < 0) mWheel.pulse = 0;
+
       mWheel.angle += mWheel.angularVel * dt;
       mWheel.angularVel *= Math.pow(MANUAL_DAMPING, dt * 60);
       
@@ -98,6 +109,7 @@ export class WheelSystem {
 
   static addManualImpulse(wheel) {
     wheel.angularVel = Math.min(MANUAL_SPEED_CAP, wheel.angularVel + (MANUAL_CLICK_IMPULSE / MANUAL_INERTIA));
+    wheel.pulse = 1.0;
   }
 
   static resolveCollisions(p, state, dt) {

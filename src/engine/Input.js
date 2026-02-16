@@ -109,6 +109,7 @@ export class InputHandler {
       const beganOnCanvas = !!state.mouse.startedOnCanvas;
       state.mouse.pressed = false;
       state.mouse.startedOnCanvas = false;
+      state.activeManualWheel = null;
       if (beganOnCanvas) this.processEndAction();
       state.draggedParticles = [];
       state.drawStart = null;
@@ -146,6 +147,7 @@ export class InputHandler {
       const beganOnCanvas = !!state.mouse.startedOnCanvas;
       state.mouse.pressed = false;
       state.mouse.startedOnCanvas = false;
+      state.activeManualWheel = null;
       if (beganOnCanvas) this.processEndAction();
       state.draggedParticles = [];
       state.drawStart = null;
@@ -164,9 +166,10 @@ export class InputHandler {
           worldMouse.x <= mWheel.pos.x + cellSize &&
           worldMouse.y >= mWheel.pos.y - cellSize &&
           worldMouse.y <= mWheel.pos.y + cellSize) {
+        
+        state.activeManualWheel = mWheel;
+        state.lastAutoClickTime = Date.now();
         import('./physics/WheelSystem.js').then(m => m.WheelSystem.addManualImpulse(mWheel));
-        // We continue because you might want to click multiple overlapping or something, 
-        // though grid prevents overlapping.
       }
     }
 

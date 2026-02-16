@@ -135,7 +135,7 @@ export class Renderer {
 
     // Manual Crank Generators
     for (const mWheel of state.manualWheels) {
-      const { pos, angle } = mWheel;
+      const { pos, angle, pulse = 0 } = mWheel;
       const cellSize = state.grid.cellSize;
       const size = cellSize * 2;
       
@@ -143,9 +143,15 @@ export class Renderer {
       ctx.save();
       ctx.translate(pos.x - cellSize, pos.y - cellSize);
       
-      ctx.fillStyle = '#17171e';
+      ctx.fillStyle = pulse > 0 ? `rgba(${23 + pulse * 40}, ${23 + pulse * 30}, ${30 + pulse * 20}, 1)` : '#17171e';
       ctx.fillRect(0, 0, size, size);
-      ctx.strokeStyle = '#333344';
+
+      if (pulse > 0) {
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 10 * pulse;
+      }
+
+      ctx.strokeStyle = pulse > 0 ? '#fbbf24' : '#333344';
       ctx.lineWidth = 2;
       ctx.strokeRect(2, 2, size - 4, size - 4);
       
@@ -157,6 +163,7 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(8, size-8, r, 0, Math.PI*2); ctx.fill();
       ctx.beginPath(); ctx.arc(size-8, size-8, r, 0, Math.PI*2); ctx.fill();
       
+      ctx.shadowBlur = 0;
       ctx.restore();
 
       // Draw rotating spoked wheel

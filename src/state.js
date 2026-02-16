@@ -21,6 +21,8 @@ export const state = {
   
   mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false, startedOnCanvas: false },
   worldMouse: { x: 0, y: 0 }, // Mouse in world coordinates
+  activeManualWheel: null,
+  lastAutoClickTime: 0,
   draggedParticles: [],
   drawStart: null,
   wheels: [],
