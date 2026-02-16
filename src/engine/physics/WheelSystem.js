@@ -15,45 +15,41 @@ const BOUNCE_COEFF = 0.25;           // collision bounce applied when impacting 
 const FRICTION_COEFF = 0.92;         // friction applied to particle impulse transfer
 const ANGULAR_DAMPING_BASE = 0.985;  // per-frame angular damping base (closer to 1 -> less damping)
 
-const MIN_GENERATION_SPEED = 0.001;   // effectively zero, but prevents noise accumulation
-
 export class WheelSystem {
   static update(state, dt) {
     let needsSave = false;
 
     for (const wheel of state.wheels) {
       // Ensure accumulator fields exist
-      wheel.accAngle = wheel.accAngle || 0;
+      if (wheel.accAngle === undefined) wheel.accAngle = 0;
 
       // Apply rotation
       wheel.angle += wheel.angularVel * dt;
       
-      // Friction/Damping (exponential-ish)
-      wheel.angularVel *= Math.pow(ANGULAR_DAMPING_BASE, dt * 60); // normalized per-second feel
+      // Friction/Damping
+      wheel.angularVel *= Math.pow(ANGULAR_DAMPING_BASE, dt * 60);
       
-      // Accumulate signed rotation (radians) and award electricity per full net rotation
+      // Pure mathematical tracking of distance covered. 
+      // This is "unassailable" as it tracks every fractional movement, 
+      // ignoring speed/momentum entirely once the movement is computed.
       const delta = wheel.angularVel * dt;
-      if (Math.abs(wheel.angularVel) > MIN_GENERATION_SPEED) {
-        wheel.accAngle += delta;
+      wheel.accAngle += delta;
 
-        let earned = 0;
-        // Handle clockwise revolutions
-        while (wheel.accAngle >= Math.PI * 2) {
-          earned++;
-          wheel.accAngle -= Math.PI * 2;
-        }
-        // Handle counter-clockwise revolutions
-        while (wheel.accAngle <= -Math.PI * 2) {
-          earned++;
-          wheel.accAngle += Math.PI * 2;
-        }
+      let earned = 0;
+      // Track full revolutions in either direction
+      while (wheel.accAngle >= Math.PI * 2) {
+        earned++;
+        wheel.accAngle -= Math.PI * 2;
+      }
+      while (wheel.accAngle <= -Math.PI * 2) {
+        earned++;
+        wheel.accAngle += Math.PI * 2;
+      }
 
-        if (earned > 0) {
-          state.electricity += earned;
-          // Spawn a floating text per awarded unit (batch into single text if multiple)
-          Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 40, `+${earned}`, "#22d3ee");
-          needsSave = true;
-        }
+      if (earned > 0) {
+        state.electricity += earned;
+        Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 60, `+${earned}⚡`, "#22d3ee");
+        needsSave = true;
       }
     }
 

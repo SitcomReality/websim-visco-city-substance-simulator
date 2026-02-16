@@ -68,45 +68,59 @@ export class Renderer {
       ctx.stroke();
     }
     
-    // Power Wheels (no tower — spokes only)
+    // Power Wheels
     for (const wheel of state.wheels) {
       const { pos, angle } = wheel;
       const spokeLength = 100;
       
-      // Draw spokes and hub centered at wheel.pos
+      // 1. Draw Fixed Reference Marker (The Vertical Line)
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.strokeStyle = '#ef4444'; // Bright red reference marker
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(0, -40); // Jutting out from center
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Draw Rotating Spokes and Hub
       ctx.save();
       ctx.translate(pos.x, pos.y);
       ctx.rotate(angle);
       
-      ctx.strokeStyle = '#444455';
       ctx.lineWidth = 12;
       ctx.lineCap = 'round';
       
       for (let i = 0; i < 4; i++) {
+        const isSpecial = (i === 0);
+        ctx.strokeStyle = isSpecial ? '#22d3ee' : '#444455';
+        
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(spokeLength, 0);
         ctx.stroke();
         
         // Spoke tip highlight
-        ctx.fillStyle = '#666688';
+        ctx.fillStyle = isSpecial ? '#67e8f9' : '#666688';
         ctx.beginPath();
-        ctx.arc(spokeLength, 0, 4, 0, Math.PI * 2);
+        ctx.arc(spokeLength, 0, isSpecial ? 6 : 4, 0, Math.PI * 2);
         ctx.fill();
         
         ctx.rotate(Math.PI / 2);
       }
       
       // Center Axis / Hub
-      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 15);
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 18);
       grad.addColorStop(0, '#8888aa');
       grad.addColorStop(1, '#222233');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#000';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 2;
       ctx.stroke();
       
       ctx.restore();

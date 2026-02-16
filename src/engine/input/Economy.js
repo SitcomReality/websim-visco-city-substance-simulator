@@ -36,8 +36,8 @@ export class Economy {
       y,
       text,
       color,
-      life: 1.0,
-      velY: -1.5
+      life: 1.2,
+      velY: -1.8
     });
   }
 }
