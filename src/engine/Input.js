@@ -79,6 +79,8 @@ export class InputHandler {
         isPanning = true;
         panStart = { x: e.clientX, y: e.clientY };
         e.preventDefault();
+        e.stopPropagation();
+        return;
       }
     });
     
@@ -100,10 +102,20 @@ export class InputHandler {
     window.addEventListener('mouseup', (e) => {
       if (e.button === 1) {
         isPanning = false;
+        return;
       }
+      if (e.button !== 0) return;
+      
+      const beganOnCanvas = !!state.mouse.startedOnCanvas;
+      state.mouse.pressed = false;
+      state.mouse.startedOnCanvas = false;
+      if (beganOnCanvas) this.processEndAction();
+      state.draggedParticles = [];
+      state.drawStart = null;
     });
 
     canvas.addEventListener('mousedown', (e) => {
+      if (isPanning || e.button !== 0) return; // Only left click for tools
       state.mouse.pressed = true;
       state.mouse.startedOnCanvas = true;
       handleMove(e.clientX, e.clientY);
@@ -114,15 +126,6 @@ export class InputHandler {
       if (e.target === canvas || state.mouse.pressed || isPanning) {
           handleMove(e.clientX, e.clientY);
       }
-    });
-
-    window.addEventListener('mouseup', () => {
-      const beganOnCanvas = !!state.mouse.startedOnCanvas;
-      state.mouse.pressed = false;
-      state.mouse.startedOnCanvas = false;
-      if (beganOnCanvas) this.processEndAction();
-      state.draggedParticles = [];
-      state.drawStart = null;
     });
 
     canvas.addEventListener('touchstart', (e) => {

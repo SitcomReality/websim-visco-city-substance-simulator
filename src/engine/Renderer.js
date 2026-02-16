@@ -326,6 +326,7 @@ export class Renderer {
     ctx.save();
     ctx.scale(state.camera.zoom, state.camera.zoom);
     ctx.translate(-state.camera.x, -state.camera.y);
+    
     if (['add', 'heat', 'cool', 'erase_substance', 'erase_props', 'grab'].includes(tool)) {
       ctx.setLineDash([5, 5]);
       ctx.lineWidth = 2;
@@ -379,5 +380,7 @@ export class Renderer {
         ctx.stroke();
       }
     }
+    
+    ctx.restore();
   }
 }

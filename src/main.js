@@ -28,14 +28,17 @@ class App {
       state.canvas.width = rect.width;
       state.canvas.height = rect.height;
       
-      // Center camera on grid
-      this.centerCamera();
+      // Center camera on grid (with delay to ensure dimensions are set)
+      setTimeout(() => this.centerCamera(), 0);
     };
     
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     
     resize();
+    
+    // Ensure camera is centered immediately
+    this.centerCamera();
   }
 
   centerCamera() {
