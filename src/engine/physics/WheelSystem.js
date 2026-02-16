@@ -74,8 +74,8 @@ export class WheelSystem {
         state.lastAutoClickTime = now;
       }
 
-      // Visual pulse decay
-      if (mWheel.pulse > 0) mWheel.pulse -= 0.1 * dt * 60;
+      // Visual pulse decay — scale per-update without the extra *60 so clicks produce a visible pulse
+      if (mWheel.pulse > 0) mWheel.pulse -= 0.08 * dt;
       if (mWheel.pulse < 0) mWheel.pulse = 0;
 
       mWheel.angle += mWheel.angularVel * dt;
