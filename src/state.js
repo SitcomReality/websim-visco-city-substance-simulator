@@ -75,7 +75,18 @@ export const state = {
       this.walls = data.walls || [];
       this.heaters = data.heaters || [];
       this.coolers = data.coolers || [];
-      this.wheels = data.wheels || [];
+      // Ensure loaded wheels have the primary spoke oriented upward by applying a -90° offset.
+      const loadedWheels = data.wheels || [];
+      this.wheels = loadedWheels.map(w => {
+        const savedAngle = typeof w.angle === 'number' ? w.angle : 0;
+        const savedPrev = typeof w.prevAngle === 'number' ? w.prevAngle : savedAngle;
+        const offset = -Math.PI / 2;
+        return {
+          ...w,
+          angle: savedAngle + offset,
+          prevAngle: savedPrev + offset
+        };
+      });
       this.currency = typeof data.currency === 'number' ? data.currency : this.currency;
       this.electricity = typeof data.electricity === 'number' ? data.electricity : this.electricity;
       this.gameMode = data.gameMode || 'creative';

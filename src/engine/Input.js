@@ -145,9 +145,12 @@ export class InputHandler {
     
     if (tool === 'wheel') {
         if (!Economy.canAfford('wheel')) return;
+        // Initialize wheel so the primary (special) spoke points upward
+        const initialAngle = -Math.PI / 2; // rotate CCW 90°
         state.wheels.push({
             pos: { x: mouse.x, y: mouse.y },
-            angle: 0,
+            angle: initialAngle,
+            prevAngle: initialAngle,
             angularVel: 0,
             accElectricity: 0 // Track for floating text
         });
