@@ -205,9 +205,10 @@ export class InputHandler {
       }
     } else if (['wall', 'heater', 'cooler'].includes(tool)) {
       const cellSize = state.grid.cellSize;
+      const subgrid = cellSize / 2;
       state.drawStart = { 
-        x: (Math.floor(worldMouse.x / cellSize) + 0.5) * cellSize,
-        y: (Math.floor(worldMouse.y / cellSize) + 0.5) * cellSize
+        x: Math.round(worldMouse.x / subgrid) * subgrid,
+        y: Math.round(worldMouse.y / subgrid) * subgrid
       };
     } else if (tool === 'wheel' || tool === 'manual_wheel') {
       state.drawStart = { x: worldMouse.x, y: worldMouse.y };
@@ -319,25 +320,22 @@ export class InputHandler {
       const dx = worldMouse.x - drawStart.x;
       const dy = worldMouse.y - drawStart.y;
       const length = Math.sqrt(dx * dx + dy * dy);
+      const subgrid = cellSize / 2;
       
-      if (length > cellSize * 0.5) {
-        // Find closest allowed angle
-        // Use 15° increments for placement snapping
-        const angles = (() => {
-          const a = [];
-          for (let i = 0; i < 24; i++) a.push(i * (Math.PI / 12));
-          for (let i = 1; i < 24; i++) a.push(-i * (Math.PI / 12));
-          return a;
-        })();
-        
-        let rawAngle = Math.atan2(dy, dx);
-        let closestAngle = angles.reduce((prev, curr) => {
-          return Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev;
-        });
+      const angles = [];
+      for (let i = -24; i <= 24; i++) angles.push(i * (Math.PI / 12));
+      
+      const rawAngle = Math.atan2(dy, dx);
+      const closestAngle = angles.reduce((prev, curr) => 
+        Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev
+      );
 
-        // Snap length to grid cell multiples
-        const snappedLength = Math.round(length / cellSize) * cellSize;
-        if (snappedLength < cellSize) return;
+      const angleDeg = Math.round(closestAngle * 180 / Math.PI);
+      const isOrthogonal = Math.abs(angleDeg % 90) < 1;
+      const snapStep = isOrthogonal ? cellSize : subgrid;
+      const snappedLength = Math.round(length / snapStep) * snapStep;
+
+      if (snappedLength >= snapStep) {
         
         if (!Economy.canAfford(tool, snappedLength)) return;
         

@@ -416,20 +416,23 @@ export class Renderer {
         const dy = mouse.y - drawStart.y;
         const length = Math.sqrt(dx * dx + dy * dy);
         const cellSize = state.grid.cellSize;
-        const snappedLength = Math.round(length / cellSize) * cellSize;
+        const subgrid = cellSize / 2;
+
+        const angles = [];
+        for (let i = -24; i <= 24; i++) angles.push(i * (Math.PI / 12));
         
-        // Every 15 degrees (0..345) as radians
-        const angles = (() => {
-          const a = [];
-          for (let i = 0; i < 24; i++) a.push(i * (Math.PI / 12));
-          // Include negative equivalents so closest selection works across -PI..PI wrap
-          for (let i = 1; i < 24; i++) a.push(-i * (Math.PI / 12));
-          return a;
-        })();
-        let rawAngle = Math.atan2(dy, dx);
-        let closestAngle = angles.reduce((prev, curr) => {
-          return Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev;
-        });
+        const rawAngle = Math.atan2(dy, dx);
+        const closestAngle = angles.reduce((prev, curr) => 
+          Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev
+        );
+
+        // Orthogonal check: Multiples of 90 degrees
+        const angleDeg = Math.round(closestAngle * 180 / Math.PI);
+        const isOrthogonal = angleDeg % 90 === 0;
+        
+        // Dual-mode snap: Orthogonal uses full cell, others use subgrid
+        const snapStep = isOrthogonal ? cellSize : subgrid;
+        const snappedLength = Math.max(snapStep, Math.round(length / snapStep) * snapStep);
 
         const endX = drawStart.x + Math.cos(closestAngle) * snappedLength;
         const endY = drawStart.y + Math.sin(closestAngle) * snappedLength;
