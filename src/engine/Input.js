@@ -52,14 +52,22 @@ export class InputHandler {
     // Zoom controls
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const delta = -Math.sign(e.deltaY) * 0.1;
+      const zoomAmount = -Math.sign(e.deltaY) * 0.1;
       const oldZoom = state.camera.zoom;
-      state.camera.zoom = Math.max(state.camera.minZoom, Math.min(state.camera.maxZoom, state.camera.zoom + delta));
+      const newZoom = Math.max(state.camera.minZoom, Math.min(state.camera.maxZoom, oldZoom + zoomAmount));
       
-      // Zoom towards mouse position
-      const mouseWorld = screenToWorld(state.mouse.x, state.mouse.y);
-      state.camera.x += mouseWorld.x * (1 - state.camera.zoom / oldZoom);
-      state.camera.y += mouseWorld.y * (1 - state.camera.zoom / oldZoom);
+      if (oldZoom !== newZoom) {
+        // To keep the world point under the mouse at the same screen position:
+        // cam_new = cam_old + screenPos * (1/zoom_old - 1/zoom_new)
+        state.camera.x += state.mouse.x * (1 / oldZoom - 1 / newZoom);
+        state.camera.y += state.mouse.y * (1 / oldZoom - 1 / newZoom);
+        state.camera.zoom = newZoom;
+        
+        // Force world mouse update immediately
+        const world = screenToWorld(state.mouse.x, state.mouse.y);
+        state.worldMouse.x = world.x;
+        state.worldMouse.y = world.y;
+      }
     }, { passive: false });
     
     // Pan with middle mouse or two-finger drag
@@ -81,6 +89,11 @@ export class InputHandler {
         state.camera.x -= dx / state.camera.zoom;
         state.camera.y -= dy / state.camera.zoom;
         panStart = { x: e.clientX, y: e.clientY };
+        
+        // If we pan, world mouse under the same screen position changes
+        const world = screenToWorld(state.mouse.x, state.mouse.y);
+        state.worldMouse.x = world.x;
+        state.worldMouse.y = world.y;
       }
     });
     
@@ -98,7 +111,7 @@ export class InputHandler {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (e.target === canvas || state.mouse.pressed) {
+      if (e.target === canvas || state.mouse.pressed || isPanning) {
           handleMove(e.clientX, e.clientY);
       }
     });

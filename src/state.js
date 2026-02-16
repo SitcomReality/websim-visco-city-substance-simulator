@@ -15,7 +15,7 @@ export const state = {
   paused: false,
   showParticles: false,
   showHeatMap: false,
-  showGrid: false,
+  showGrid: true,
   colorIndex: 0,
   
   mouse: { x: 0, y: 0, lastX: 0, lastY: 0, pressed: false, startedOnCanvas: false },

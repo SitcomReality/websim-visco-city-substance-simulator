@@ -170,8 +170,8 @@ export class Renderer {
     const cellSize = state.grid.cellSize;
     const gridSize = state.grid.size;
     
-    ctx.strokeStyle = 'rgba(100, 100, 120, 0.15)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(100, 100, 120, 0.3)';
+    ctx.lineWidth = 1 / state.camera.zoom;
     
     // Vertical lines
     for (let i = 0; i <= gridSize; i++) {
