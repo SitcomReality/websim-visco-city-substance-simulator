@@ -322,10 +322,13 @@ export class InputHandler {
       
       if (length > cellSize * 0.5) {
         // Find closest allowed angle
-        const angles = [
-          0, Math.PI/6, Math.PI/4, Math.PI/3, Math.PI/2, 2*Math.PI/3, 3*Math.PI/4, 5*Math.PI/6, Math.PI,
-          -Math.PI/6, -Math.PI/4, -Math.PI/3, -Math.PI/2, -2*Math.PI/3, -3*Math.PI/4, -5*Math.PI/6
-        ];
+        // Use 15° increments for placement snapping
+        const angles = (() => {
+          const a = [];
+          for (let i = 0; i < 24; i++) a.push(i * (Math.PI / 12));
+          for (let i = 1; i < 24; i++) a.push(-i * (Math.PI / 12));
+          return a;
+        })();
         
         let rawAngle = Math.atan2(dy, dx);
         let closestAngle = angles.reduce((prev, curr) => {

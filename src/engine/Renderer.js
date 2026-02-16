@@ -418,10 +418,14 @@ export class Renderer {
         const cellSize = state.grid.cellSize;
         const snappedLength = Math.round(length / cellSize) * cellSize;
         
-        const angles = [
-          0, Math.PI/6, Math.PI/4, Math.PI/3, Math.PI/2, 2*Math.PI/3, 3*Math.PI/4, 5*Math.PI/6, Math.PI,
-          -Math.PI/6, -Math.PI/4, -Math.PI/3, -Math.PI/2, -2*Math.PI/3, -3*Math.PI/4, -5*Math.PI/6
-        ];
+        // Every 15 degrees (0..345) as radians
+        const angles = (() => {
+          const a = [];
+          for (let i = 0; i < 24; i++) a.push(i * (Math.PI / 12));
+          // Include negative equivalents so closest selection works across -PI..PI wrap
+          for (let i = 1; i < 24; i++) a.push(-i * (Math.PI / 12));
+          return a;
+        })();
         let rawAngle = Math.atan2(dy, dx);
         let closestAngle = angles.reduce((prev, curr) => {
           return Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev;
