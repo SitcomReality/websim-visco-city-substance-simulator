@@ -85,14 +85,31 @@ export class ToolActions {
     const hCount = state.heaters.length;
     const cCount = state.coolers.length;
     const whCount = state.wheels.length;
+    const mwhCount = state.manualWheels.length;
 
     state.walls = eraseFromArray(state.walls);
     state.heaters = eraseFromArray(state.heaters);
     state.coolers = eraseFromArray(state.coolers);
     state.wheels = state.wheels.filter(w => dist(w.pos, {x: mx, y: my}) > brush);
+    
+    const initialManual = state.manualWheels.length;
+    state.manualWheels = state.manualWheels.filter(w => dist(w.pos, {x: mx, y: my}) > brush);
 
     if (wCount !== state.walls.length || hCount !== state.heaters.length || 
-        cCount !== state.coolers.length || whCount !== state.wheels.length) {
+        cCount !== state.coolers.length || whCount !== state.wheels.length ||
+        mwhCount !== state.manualWheels.length) {
+      
+      // Rebuild grid occupancy if props were erased
+      state.grid.occupied.clear();
+      state.wheels.forEach(w => state.grid.occupied.set(`${w.gridX},${w.gridY}`, 'wheel'));
+      state.manualWheels.forEach(w => {
+        for(let ox=0; ox<2; ox++) {
+          for(let oy=0; oy<2; oy++) {
+            state.grid.occupied.set(`${w.gridX+ox},${w.gridY+oy}`, 'manual_wheel');
+          }
+        }
+      });
+      
       state.saveLevel();
     }
   }

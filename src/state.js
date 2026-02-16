@@ -7,6 +7,7 @@ export const state = {
   walls: [],
   heaters: [],
   coolers: [],
+  manualWheels: [],
   heatEffects: [],
   
   settings: { ...DEFAULT_SETTINGS },
@@ -60,7 +61,9 @@ export const state = {
     this.heaters = [];
     this.coolers = [];
     this.wheels = [];
+    this.manualWheels = [];
     this.electricity = 0;
+    this.grid.occupied.clear();
   },
 
   clear() {
@@ -79,6 +82,10 @@ export const state = {
       heaters: this.heaters,
       coolers: this.coolers,
       wheels: this.wheels.map(w => ({
+        gridX: w.gridX,
+        gridY: w.gridY
+      })),
+      manualWheels: this.manualWheels.map(w => ({
         gridX: w.gridX,
         gridY: w.gridY
       })),
@@ -122,6 +129,27 @@ export const state = {
       this.grid.occupied.clear();
       this.wheels.forEach(w => {
         this.grid.occupied.set(`${w.gridX},${w.gridY}`, 'wheel');
+      });
+
+      const loadedManual = data.manualWheels || [];
+      this.manualWheels = loadedManual.map(w => {
+        const worldX = (w.gridX + 1) * CELL_SIZE;
+        const worldY = (w.gridY + 1) * CELL_SIZE;
+        // Occupy 2x2 cells
+        for(let ox=0; ox<2; ox++) {
+          for(let oy=0; oy<2; oy++) {
+            this.grid.occupied.set(`${w.gridX + ox},${w.gridY + oy}`, 'manual_wheel');
+          }
+        }
+        return {
+          gridX: w.gridX,
+          gridY: w.gridY,
+          pos: { x: worldX, y: worldY },
+          angle: 0,
+          prevAngle: 0,
+          angularVel: 0,
+          accAngle: 0
+        };
       });
       
       return true;

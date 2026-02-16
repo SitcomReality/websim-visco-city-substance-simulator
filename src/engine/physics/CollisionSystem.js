@@ -70,6 +70,36 @@ export class CollisionSystem {
     state.walls.forEach(w => handleProp(w, false, false));
     state.heaters.forEach(h => handleProp(h, true, false));
     state.coolers.forEach(c => handleProp(c, false, true));
+
+    // 3. Manual Generator Collisions (2x2 solid blocks)
+    for (const mWheel of state.manualWheels) {
+      const cellSize = state.grid.cellSize;
+      const left = mWheel.pos.x - cellSize;
+      const right = mWheel.pos.x + cellSize;
+      const top = mWheel.pos.y - cellSize;
+      const bottom = mWheel.pos.y + cellSize;
+
+      if (p.pos.x + radius > left && p.pos.x - radius < right &&
+          p.pos.y + radius > top && p.pos.y - radius < bottom) {
+        
+        // Resolve AABB collision
+        const dxL = p.pos.x - left;
+        const dxR = right - p.pos.x;
+        const dyT = p.pos.y - top;
+        const dyB = bottom - p.pos.y;
+        
+        const minX = Math.min(dxL, dxR);
+        const minY = Math.min(dyT, dyB);
+        
+        if (minX < minY) {
+          if (dxL < dxR) { p.pos.x = left - radius; p.vel.x *= -0.3; }
+          else { p.pos.x = right + radius; p.vel.x *= -0.3; }
+        } else {
+          if (dyT < dyB) { p.pos.y = top - radius; p.vel.y *= -0.3; }
+          else { p.pos.y = bottom + radius; p.vel.y *= -0.3; }
+        }
+      }
+    }
   }
 
   static resolveDynamicCollisions(state, hash) {

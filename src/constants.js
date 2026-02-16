@@ -40,6 +40,7 @@ export const TOOLS = [
   { id: 'grab', icon: '/icons/cursor_gold.png', label: 'Grab' },
   { id: 'wall', icon: '/icons/diamond_green.png', label: 'Wall' },
   { id: 'wheel', icon: '/icons/settings_cog.png', label: 'Power Wheel' },
+  { id: 'manual_wheel', icon: '/icons/bicep_red.png', label: 'Crank Generator' },
   { id: 'heater', icon: '/icons/coil_red.png', label: 'Heater' },
   { id: 'cooler', icon: '/icons/coil_blue.png', label: 'Cooler' },
 ];
@@ -50,4 +51,5 @@ export const COSTS = {
   heaterPerUnit: 3,      // Per pixel of heater length
   coolerPerUnit: 3,      // Per pixel of cooler length
   wheel: 300,
+  manual_wheel: 150,
 };

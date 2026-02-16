@@ -22,6 +22,7 @@ export class ToolController {
         else if (tool.id === 'heater') costLabel = `$${COSTS.heaterPerUnit}/px`;
         else if (tool.id === 'cooler') costLabel = `$${COSTS.coolerPerUnit}/px`;
         else if (tool.id === 'wheel') costLabel = `$${COSTS.wheel}`;
+        else if (tool.id === 'manual_wheel') costLabel = `$${COSTS.manual_wheel}`;
       }
 
       btn.innerHTML = `

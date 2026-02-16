@@ -15,10 +15,16 @@ const BOUNCE_COEFF = 0.25;           // collision bounce applied when impacting 
 const FRICTION_COEFF = 0.92;         // friction applied to particle impulse transfer
 const ANGULAR_DAMPING_BASE = 0.985;  // per-frame angular damping base (closer to 1 -> less damping)
 
+const MANUAL_INERTIA = 12000;
+const MANUAL_CLICK_IMPULSE = 450;
+const MANUAL_SPEED_CAP = 0.35;
+const MANUAL_DAMPING = 0.992;
+
 export class WheelSystem {
   static update(state, dt) {
     let needsSave = false;
 
+    // Regular Power Wheels
     for (const wheel of state.wheels) {
       // Ensure accumulator fields exist
       if (wheel.accAngle === undefined) wheel.accAngle = 0;
@@ -59,10 +65,39 @@ export class WheelSystem {
       }
     }
 
+    // Manual Crank Generators
+    for (const mWheel of state.manualWheels) {
+      mWheel.angle += mWheel.angularVel * dt;
+      mWheel.angularVel *= Math.pow(MANUAL_DAMPING, dt * 60);
+      
+      let delta = mWheel.angle - mWheel.prevAngle;
+      const TWO_PI = Math.PI * 2;
+      if (delta > Math.PI) delta -= TWO_PI;
+      else if (delta < -Math.PI) delta += TWO_PI;
+      mWheel.prevAngle = mWheel.angle;
+      
+      if (mWheel.accAngle === undefined) mWheel.accAngle = 0;
+      mWheel.accAngle += delta;
+
+      let earned = 0;
+      while (mWheel.accAngle >= TWO_PI) { earned++; mWheel.accAngle -= TWO_PI; }
+      while (mWheel.accAngle <= -TWO_PI) { earned++; mWheel.accAngle += TWO_PI; }
+
+      if (earned > 0) {
+        state.electricity += earned;
+        Economy.spawnFloatingText(mWheel.pos.x, mWheel.pos.y - 40, `+${earned}⚡`, "#fbbf24");
+        needsSave = true;
+      }
+    }
+
     // Only persist if we actually changed the state
     if (needsSave) {
       state.saveLevel();
     }
+  }
+
+  static addManualImpulse(wheel) {
+    wheel.angularVel = Math.min(MANUAL_SPEED_CAP, wheel.angularVel + (MANUAL_CLICK_IMPULSE / MANUAL_INERTIA));
   }
 
   static resolveCollisions(p, state, dt) {

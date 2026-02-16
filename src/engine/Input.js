@@ -154,6 +154,22 @@ export class InputHandler {
 
   processStartAction() {
     const { tool, worldMouse, particles, settings } = state;
+
+    // Check for manual wheel clicks regardless of tool if it's not a placement tool?
+    // User wants "Clicking anywhere on the four-cell-square... will contribute momentum"
+    // Let's check for manual wheel hits first.
+    const cellSize = state.grid.cellSize;
+    for (const mWheel of state.manualWheels) {
+      if (worldMouse.x >= mWheel.pos.x - cellSize && 
+          worldMouse.x <= mWheel.pos.x + cellSize &&
+          worldMouse.y >= mWheel.pos.y - cellSize &&
+          worldMouse.y <= mWheel.pos.y + cellSize) {
+        import('./physics/WheelSystem.js').then(m => m.WheelSystem.addManualImpulse(mWheel));
+        // We continue because you might want to click multiple overlapping or something, 
+        // though grid prevents overlapping.
+      }
+    }
+
     if (tool === 'grab') {
       state.draggedParticles = [];
       particles.forEach((p, idx) => {
@@ -188,7 +204,7 @@ export class InputHandler {
         x: (Math.floor(worldMouse.x / cellSize) + 0.5) * cellSize,
         y: (Math.floor(worldMouse.y / cellSize) + 0.5) * cellSize
       };
-    } else if (tool === 'wheel') {
+    } else if (tool === 'wheel' || tool === 'manual_wheel') {
       state.drawStart = { x: worldMouse.x, y: worldMouse.y };
     }
   }
@@ -252,6 +268,43 @@ export class InputHandler {
         
         state.grid.occupied.set(key, 'wheel');
         Economy.deductCost('wheel', 1, worldX, worldY);
+        state.saveLevel();
+        return;
+    }
+
+    if (tool === 'manual_wheel') {
+        if (!Economy.canAfford('manual_wheel')) return;
+        
+        const gridX = Math.floor(worldMouse.x / cellSize);
+        const gridY = Math.floor(worldMouse.y / cellSize);
+        
+        // Check 2x2 footprint
+        for(let ox=0; ox<2; ox++) {
+          for(let oy=0; oy<2; oy++) {
+            if (state.grid.occupied.has(`${gridX+ox},${gridY+oy}`)) return;
+          }
+        }
+        
+        const worldX = (gridX + 1) * cellSize;
+        const worldY = (gridY + 1) * cellSize;
+        
+        state.manualWheels.push({
+            gridX,
+            gridY,
+            pos: { x: worldX, y: worldY },
+            angle: 0,
+            prevAngle: 0,
+            angularVel: 0,
+            accAngle: 0
+        });
+        
+        for(let ox=0; ox<2; ox++) {
+          for(let oy=0; oy<2; oy++) {
+            state.grid.occupied.set(`${gridX+ox},${gridY+oy}`, 'manual_wheel');
+          }
+        }
+        
+        Economy.deductCost('manual_wheel', 1, worldX, worldY);
         state.saveLevel();
         return;
     }

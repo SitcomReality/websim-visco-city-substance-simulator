@@ -133,6 +133,65 @@ export class Renderer {
       ctx.restore();
     }
 
+    // Manual Crank Generators
+    for (const mWheel of state.manualWheels) {
+      const { pos, angle } = mWheel;
+      const cellSize = state.grid.cellSize;
+      const size = cellSize * 2;
+      
+      // Draw outer square container
+      ctx.save();
+      ctx.translate(pos.x - cellSize, pos.y - cellSize);
+      
+      ctx.fillStyle = '#17171e';
+      ctx.fillRect(0, 0, size, size);
+      ctx.strokeStyle = '#333344';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 2, size - 4, size - 4);
+      
+      // Technical details / rivets in corners
+      ctx.fillStyle = '#222233';
+      const r = 4;
+      ctx.beginPath(); ctx.arc(8, 8, r, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(size-8, 8, r, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(8, size-8, r, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(size-8, size-8, r, 0, Math.PI*2); ctx.fill();
+      
+      ctx.restore();
+
+      // Draw rotating spoked wheel
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate(angle);
+      
+      const wheelRadius = cellSize * 0.75;
+      
+      // Rim
+      ctx.strokeStyle = '#555566';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, wheelRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      
+      // Spokes
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(wheelRadius, 0);
+        ctx.stroke();
+        ctx.rotate(Math.PI / 3);
+      }
+      
+      // Center nut
+      ctx.fillStyle = '#9999aa';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      
+      ctx.restore();
+    }
+
     // Heat brush effects
     for (const effect of state.heatEffects) {
       const size = state.settings.brushSize * 1.5;
