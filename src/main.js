@@ -11,7 +11,7 @@ class App {
     this.renderer = new Renderer();
     this.input = new InputHandler();
     this.ui = new UIManager(() => {
-      // No-op callback after mode selection
+      this.centerCamera();
     });
     
     this.loop();
