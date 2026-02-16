@@ -15,10 +15,10 @@ const BOUNCE_COEFF = 0.25;           // collision bounce applied when impacting 
 const FRICTION_COEFF = 0.92;         // friction applied to particle impulse transfer
 const ANGULAR_DAMPING_BASE = 0.985;  // per-frame angular damping base (closer to 1 -> less damping)
 
-const MANUAL_INERTIA = 11000;
-const MANUAL_CLICK_IMPULSE = 650;
-const MANUAL_SPEED_CAP = 0.35;
-const MANUAL_DAMPING = 0.9992;
+const MANUAL_INERTIA = 10000;
+const MANUAL_CLICK_IMPULSE = 100;
+const MANUAL_SPEED_CAP = 0.1;
+const MANUAL_DAMPING = 0.99993;
 
 export class WheelSystem {
   static update(state, dt) {
