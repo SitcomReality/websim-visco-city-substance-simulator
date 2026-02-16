@@ -88,6 +88,17 @@ export const state = {
 
   loadLevel() {
     return Persistence.load(this);
+  },
+
+  exportLevelData() {
+    return Persistence.serialize(this);
+  },
+
+  importLevelData(data) {
+    Persistence.deserialize(this, data);
+    this.saveLevel();
+    // Force a visual update might be needed, but renderer loop handles most things.
+    // Resetting camera to center if desired?
   }
   // removed function saveLevel() {}
   // removed function loadLevel() {}

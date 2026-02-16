@@ -16,10 +16,14 @@ export class SidebarController {
     sidebar.innerHTML = `
         <!-- Branding (Desktop only) -->
         <div class="hidden md:block">
-            <h1 class="text-lg font-bold text-neutral-200 tracking-tight flex items-center gap-2">
-                <span class="text-violet-500 text-xl">❖</span> Visco-City
-            </h1>
-            <p class="text-xs text-neutral-500 mt-1">${isChallenge ? 'Challenge Mode' : 'Creative Mode'}</p>
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-lg font-bold text-neutral-200 tracking-tight flex items-center gap-2">
+                        <span class="text-violet-500 text-xl">❖</span> Visco-City
+                    </h1>
+                    <p class="text-xs text-neutral-500 mt-1">${isChallenge ? 'Challenge Mode' : 'Creative Mode'}</p>
+                </div>
+            </div>
         </div>
 
         ${isChallenge ? `
@@ -87,6 +91,14 @@ export class SidebarController {
                 <div class="grid grid-cols-2 gap-2">
                     <button id="btn-toggle-grid" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700 transition-colors"># Grid</button>
                     ${state.gameMode === 'creative' ? `<button id="btn-pause" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">⏸ Pause</button>` : ''}
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-export-level" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-blue-400 border border-blue-900/30 hover:bg-blue-900/20 transition-colors flex items-center justify-center gap-1">
+                        <img src="/icons/book_blue.png" class="w-3 h-3 object-contain"> Export
+                    </button>
+                    <button id="btn-import-level" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-emerald-400 border border-emerald-900/30 hover:bg-emerald-900/20 transition-colors flex items-center justify-center gap-1">
+                        <img src="/icons/book_green.png" class="w-3 h-3 object-contain"> Import
+                    </button>
                 </div>
             </div>
         </div>
@@ -177,6 +189,42 @@ export class SidebarController {
 
   initSimulation() {
     this.initSimulationControls();
+    this.initSystemControls();
+  }
+
+  initSystemControls() {
+    const exportBtn = document.getElementById('btn-export-level');
+    const importBtn = document.getElementById('btn-import-level');
+
+    if (exportBtn) {
+        exportBtn.onclick = () => {
+            const data = state.exportLevelData();
+            const json = JSON.stringify(data, null, 2);
+            navigator.clipboard.writeText(json).then(() => {
+                alert('Level data copied to clipboard! You can now paste this into a message.');
+            }).catch(err => {
+                console.error('Failed to copy level data:', err);
+                alert('Failed to copy. Data is in console.');
+                console.log(json);
+            });
+        };
+    }
+
+    if (importBtn) {
+        importBtn.onclick = () => {
+            const input = prompt('Paste level JSON data here:');
+            if (input) {
+                try {
+                    const data = JSON.parse(input);
+                    state.importLevelData(data);
+                    alert('Level imported successfully!');
+                } catch (e) {
+                    alert('Invalid JSON data provided.');
+                    console.error(e);
+                }
+            }
+        };
+    }
   }
 
   initSimulationControls() {
