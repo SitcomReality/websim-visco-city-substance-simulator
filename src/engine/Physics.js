@@ -33,7 +33,10 @@ export class PhysicsEngine {
     // 3. Spring/Constraint Processor
     SpringSystem.update(state);
     
-    // 4. Physics Integration with Sub-stepping
+    // 4. Power Wheels logic
+    WheelSystem.update(state, 1.0);
+
+    // 5. Physics Integration with Sub-stepping
     const damping = Math.pow(s.damping, dt);
 
     for (let step = 0; step < subSteps; step++) {
@@ -101,9 +104,6 @@ export class PhysicsEngine {
         // Wheel collisions
         WheelSystem.resolveCollisions(p, state, dt);
       }
-
-      // Update wheels (integration and power accumulation)
-      WheelSystem.update(state, dt);
     }
 
     // 6. Dynamic Particle-Particle Collisions (once per frame for performance)

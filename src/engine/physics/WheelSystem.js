@@ -9,44 +9,57 @@ const SPOKE_LENGTH = 100;
 const SPOKE_WIDTH = 12;
 const NUM_SPOKES = 4;
 
-const PARTICLE_TORQUE_SCALE = 0.8;    // scales torque imparted by particle collisions
-const TORQUE_INERTIA = 1800;         // larger -> harder to accelerate wheel
-const BOUNCE_COEFF = 0.35;           // collision bounce applied when impacting spoke
-const FRICTION_COEFF = 0.95;         // friction applied to particle impulse transfer
-const ANGULAR_DAMPING_BASE = 0.997;  // per-substep angular damping base (closer to 1 -> less damping)
+const PARTICLE_TORQUE_SCALE = 0.6;    // scales torque imparted by particle collisions
+const TORQUE_INERTIA = 6000;         // larger -> harder to accelerate wheel
+const BOUNCE_COEFF = 0.25;           // collision bounce applied when impacting spoke
+const FRICTION_COEFF = 0.92;         // friction applied to particle impulse transfer
+const ANGULAR_DAMPING_BASE = 0.985;  // per-frame angular damping base (closer to 1 -> less damping)
 
-const MIN_GENERATION_SPEED = 0.001;  // minimum angular speed before accumulating rotation
+const MIN_GENERATION_SPEED = 0.001;   // effectively zero, but prevents noise accumulation
 
 export class WheelSystem {
   static update(state, dt) {
+    let needsSave = false;
+
     for (const wheel of state.wheels) {
       // Ensure accumulator fields exist
-      if (wheel.accAngle === undefined) wheel.accAngle = 0;
+      wheel.accAngle = wheel.accAngle || 0;
 
       // Apply rotation
       wheel.angle += wheel.angularVel * dt;
       
-      // Friction/Damping (applied per sub-step)
-      wheel.angularVel *= ANGULAR_DAMPING_BASE;
+      // Friction/Damping (exponential-ish)
+      wheel.angularVel *= Math.pow(ANGULAR_DAMPING_BASE, dt * 60); // normalized per-second feel
       
-      // Accumulate absolute rotation (radians) and award electricity per full rotation
-      const deltaAngle = Math.abs(wheel.angularVel) * dt;
-      if (deltaAngle > 0 && Math.abs(wheel.angularVel) > MIN_GENERATION_SPEED) {
-        wheel.accAngle += deltaAngle;
+      // Accumulate signed rotation (radians) and award electricity per full net rotation
+      const delta = wheel.angularVel * dt;
+      if (Math.abs(wheel.angularVel) > MIN_GENERATION_SPEED) {
+        wheel.accAngle += delta;
 
-        // For each full rotation (2π) produce 1 electricity
-        const rotations = Math.floor(wheel.accAngle / (Math.PI * 2));
-        if (rotations > 0) {
-          state.electricity += rotations;
-          wheel.accAngle -= rotations * (Math.PI * 2);
+        let earned = 0;
+        // Handle clockwise revolutions
+        while (wheel.accAngle >= Math.PI * 2) {
+          earned++;
+          wheel.accAngle -= Math.PI * 2;
+        }
+        // Handle counter-clockwise revolutions
+        while (wheel.accAngle <= -Math.PI * 2) {
+          earned++;
+          wheel.accAngle += Math.PI * 2;
+        }
 
-          // Spawn a floating text per awarded unit
-          Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 40, `+${rotations}`, "#22d3ee");
-          
-          // Persist progress
-          state.saveLevel();
+        if (earned > 0) {
+          state.electricity += earned;
+          // Spawn a floating text per awarded unit (batch into single text if multiple)
+          Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 40, `+${earned}`, "#22d3ee");
+          needsSave = true;
         }
       }
+    }
+
+    // Only persist if we actually changed the state
+    if (needsSave) {
+      state.saveLevel();
     }
   }
 
