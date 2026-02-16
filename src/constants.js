@@ -43,13 +43,19 @@ export const TOOLS = [
   { id: 'manual_wheel', icon: '/icons/bicep_red.png', label: 'Crank Generator' },
   { id: 'heater', icon: '/icons/coil_red.png', label: 'Heater' },
   { id: 'cooler', icon: '/icons/coil_blue.png', label: 'Cooler' },
+  { id: 'battery_small', icon: '/icons/lightning_green.png', label: 'Small Battery' },
+  { id: 'battery_large', icon: '/icons/lightning_blue.png', label: 'Large Battery' },
+  { id: 'powerline', icon: '/icons/doublearrow_advance_silver.png', label: 'Powerline' },
 ];
 
 export const COSTS = {
-  particle: 5,           // Per particle added
-  wallPerUnit: 2,        // Per pixel of wall length
-  heaterPerUnit: 3,      // Per pixel of heater length
-  coolerPerUnit: 3,      // Per pixel of cooler length
+  particle: 5,
+  wallPerUnit: 2,
   wheel: 300,
   manual_wheel: 150,
+  heater: 50,
+  cooler: 50,
+  battery_small: 100,
+  battery_large: 400,
+  powerline: 10,
 };

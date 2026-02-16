@@ -4,6 +4,7 @@ import { TOOLS, COSTS } from 'constants';
 export class ToolController {
   constructor(onToolChange) {
     this.onToolChange = onToolChange;
+    this.propsExpanded = false;
     this.initTools();
   }
 
@@ -19,10 +20,7 @@ export class ToolController {
       if (state.gameMode === 'challenge') {
         if (tool.id === 'add') costLabel = `$${COSTS.particle}`;
         else if (tool.id === 'wall') costLabel = `$${COSTS.wallPerUnit}/px`;
-        else if (tool.id === 'heater') costLabel = `$${COSTS.heaterPerUnit}/px`;
-        else if (tool.id === 'cooler') costLabel = `$${COSTS.coolerPerUnit}/px`;
-        else if (tool.id === 'wheel') costLabel = `$${COSTS.wheel}`;
-        else if (tool.id === 'manual_wheel') costLabel = `$${COSTS.manual_wheel}`;
+        else if (COSTS[tool.id]) costLabel = `$${COSTS[tool.id]}`;
       }
 
       btn.innerHTML = `
@@ -31,29 +29,54 @@ export class ToolController {
       `;
       btn.title = tool.label;
       btn.onclick = () => {
-        state.tool = tool.id;
+        if (state.tool === tool.id) {
+          state.tool = null;
+        } else {
+          state.tool = tool.id;
+        }
         this.updateToolUI();
-        if (this.onToolChange) this.onToolChange(tool.id);
+        if (this.onToolChange) this.onToolChange(state.tool);
       };
       btn.dataset.id = tool.id;
       return btn;
     };
 
     const manipTools = ['add', 'heat', 'cool', 'grab', 'erase_substance'];
-    const propTools = ['wall', 'wheel', 'manual_wheel', 'heater', 'cooler', 'erase_props'];
+    const propTools = ['wall', 'wheel', 'manual_wheel', 'heater', 'cooler', 'battery_small', 'battery_large', 'powerline', 'erase_props'];
 
     TOOLS.forEach(tool => {
         const btn = createBtn(tool);
-        if (manipTools.includes(tool.id)) manipGroup.appendChild(btn);
-        else if (propTools.includes(tool.id)) propGroup.appendChild(btn);
+        if (manipTools.includes(tool.id)) {
+          manipGroup.appendChild(btn);
+        } else if (propTools.includes(tool.id)) {
+          btn.classList.add('prop-tool');
+          if (tool.id !== 'erase_props') btn.classList.add('hidden');
+          propGroup.appendChild(btn);
+        }
     });
+    
+    // Add expand/collapse button
+    const expandBtn = document.createElement('button');
+    expandBtn.id = 'expand-props-btn';
+    expandBtn.className = 'w-9 h-9 md:w-11 md:h-11 rounded-lg flex items-center justify-center transition-all bg-neutral-800/20 hover:bg-neutral-800/60 border border-white/5';
+    expandBtn.innerHTML = '<span class="text-neutral-400 text-lg">▼</span>';
+    expandBtn.onclick = () => {
+      this.propsExpanded = !this.propsExpanded;
+      document.querySelectorAll('.prop-tool').forEach(btn => {
+        if (btn.dataset.id !== 'erase_props') {
+          btn.classList.toggle('hidden', !this.propsExpanded);
+        }
+      });
+      expandBtn.querySelector('span').innerText = this.propsExpanded ? '▲' : '▼';
+    };
+    propGroup.insertBefore(expandBtn, propGroup.firstChild);
     
     this.updateToolUI();
   }
 
   updateToolUI() {
     document.querySelectorAll('.tool-btn').forEach(btn => {
-      const active = btn.dataset.id === state.tool;
+      const active = btn.dataset.id && btn.dataset.id === state.tool;
       const img = btn.querySelector('img');
       if (active) {
           btn.classList.add('bg-violet-600/80', 'border-violet-400', 'shadow-[0_0_15px_rgba(124,58,237,0.3)]');

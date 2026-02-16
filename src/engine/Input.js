@@ -158,9 +158,6 @@ export class InputHandler {
   processStartAction() {
     const { tool, worldMouse, particles, settings } = state;
 
-    // Check for manual wheel clicks regardless of tool if it's not a placement tool?
-    // User wants "Clicking anywhere on the four-cell-square... will contribute momentum"
-    // Let's check for manual wheel hits first.
     const cellSize = state.grid.cellSize;
     for (const mWheel of state.manualWheels) {
       if (worldMouse.x >= mWheel.pos.x - cellSize && 
@@ -170,10 +167,11 @@ export class InputHandler {
         
         state.activeManualWheel = mWheel;
         state.lastAutoClickTime = Date.now();
-        // Use the imported WheelSystem directly to ensure we operate on the same instance and set pulse immediately
         WheelSystem.addManualImpulse(mWheel);
       }
     }
+
+    if (!tool) return;
 
     if (tool === 'grab') {
       state.draggedParticles = [];
@@ -203,14 +201,15 @@ export class InputHandler {
           });
         }
       }
-    } else if (['wall', 'heater', 'cooler'].includes(tool)) {
-      const cellSize = state.grid.cellSize;
+    } else if (tool === 'wall') {
       const subgrid = cellSize / 2;
       state.drawStart = { 
         x: Math.round(worldMouse.x / subgrid) * subgrid,
         y: Math.round(worldMouse.y / subgrid) * subgrid
       };
-    } else if (tool === 'wheel' || tool === 'manual_wheel') {
+    } else if (['wheel', 'manual_wheel', 'heater', 'cooler', 'battery_small', 'battery_large'].includes(tool)) {
+      state.drawStart = { x: worldMouse.x, y: worldMouse.y };
+    } else if (tool === 'powerline') {
       state.drawStart = { x: worldMouse.x, y: worldMouse.y };
     }
   }
@@ -246,16 +245,16 @@ export class InputHandler {
 
   processEndAction() {
     const { tool, worldMouse, drawStart } = state;
+    if (!tool) return;
+    
     const cellSize = state.grid.cellSize;
     
     if (tool === 'wheel') {
         if (!Economy.canAfford('wheel')) return;
         
-        // Snap to grid
         const gridX = Math.floor(worldMouse.x / cellSize);
         const gridY = Math.floor(worldMouse.y / cellSize);
         
-        // Check if cell is occupied
         const key = `${gridX},${gridY}`;
         if (state.grid.occupied.has(key)) return;
         
@@ -284,7 +283,6 @@ export class InputHandler {
         const gridX = Math.floor(worldMouse.x / cellSize);
         const gridY = Math.floor(worldMouse.y / cellSize);
         
-        // Check 2x2 footprint
         for(let ox=0; ox<2; ox++) {
           for(let oy=0; oy<2; oy++) {
             if (state.grid.occupied.has(`${gridX+ox},${gridY+oy}`)) return;
@@ -316,7 +314,80 @@ export class InputHandler {
         return;
     }
 
-    if (['wall', 'heater', 'cooler'].includes(tool) && drawStart) {
+    if (tool === 'heater' || tool === 'cooler') {
+        if (!Economy.canAfford(tool)) return;
+        
+        const gridX = Math.floor(worldMouse.x / cellSize);
+        const gridY = Math.floor(worldMouse.y / cellSize);
+        const key = `${gridX},${gridY}`;
+        if (state.grid.occupied.has(key)) return;
+        
+        const worldX = (gridX + 0.5) * cellSize;
+        const worldY = (gridY + 0.5) * cellSize;
+        
+        const device = {
+            gridX,
+            gridY,
+            pos: { x: worldX, y: worldY },
+            powered: false
+        };
+        
+        if (tool === 'heater') state.heaters.push(device);
+        else state.coolers.push(device);
+        
+        state.grid.occupied.set(key, tool);
+        Economy.deductCost(tool, 1, worldX, worldY);
+        state.saveLevel();
+        return;
+    }
+
+    if (tool === 'battery_small' || tool === 'battery_large') {
+        if (!Economy.canAfford(tool)) return;
+        
+        const gridX = Math.floor(worldMouse.x / cellSize);
+        const gridY = Math.floor(worldMouse.y / cellSize);
+        const key = `${gridX},${gridY}`;
+        if (state.grid.occupied.has(key)) return;
+        
+        const worldX = (gridX + 0.5) * cellSize;
+        const worldY = (gridY + 0.5) * cellSize;
+        
+        state.batteries.push({
+            gridX,
+            gridY,
+            pos: { x: worldX, y: worldY },
+            type: tool,
+            charge: 0,
+            maxCharge: tool === 'battery_small' ? 100 : 500
+        });
+        
+        state.grid.occupied.set(key, tool);
+        Economy.deductCost(tool, 1, worldX, worldY);
+        state.saveLevel();
+        return;
+    }
+
+    if (tool === 'powerline' && drawStart) {
+        const dx = worldMouse.x - drawStart.x;
+        const dy = worldMouse.y - drawStart.y;
+        const length = Math.sqrt(dx * dx + dy * dy);
+        const maxLength = cellSize * 10;
+        
+        if (length > 10 && length <= maxLength) {
+            if (!Economy.canAfford('powerline')) return;
+            
+            state.powerLines.push({
+                from: { x: drawStart.x, y: drawStart.y },
+                to: { x: worldMouse.x, y: worldMouse.y }
+            });
+            
+            Economy.deductCost('powerline', 1, worldMouse.x, worldMouse.y);
+            state.saveLevel();
+        }
+        return;
+    }
+
+    if (tool === 'wall' && drawStart) {
       const dx = worldMouse.x - drawStart.x;
       const dy = worldMouse.y - drawStart.y;
       const length = Math.sqrt(dx * dx + dy * dy);
@@ -336,8 +407,7 @@ export class InputHandler {
       const snappedLength = Math.round(length / snapStep) * snapStep;
 
       if (snappedLength >= snapStep) {
-        
-        if (!Economy.canAfford(tool, snappedLength)) return;
+        if (!Economy.canAfford('wall', snappedLength)) return;
         
         const endX = drawStart.x + Math.cos(closestAngle) * snappedLength;
         const endY = drawStart.y + Math.sin(closestAngle) * snappedLength;
@@ -357,16 +427,8 @@ export class InputHandler {
           length: snappedLength
         };
         
-        if (tool === 'wall') {
-          state.walls.push(obj);
-          Economy.deductCost('wall', snappedLength, endX, endY);
-        } else if (tool === 'heater') {
-          state.heaters.push(obj);
-          Economy.deductCost('heater', snappedLength, endX, endY);
-        } else if (tool === 'cooler') {
-          state.coolers.push(obj);
-          Economy.deductCost('cooler', snappedLength, endX, endY);
-        }
+        state.walls.push(obj);
+        Economy.deductCost('wall', snappedLength, endX, endY);
         state.saveLevel();
       }
     }

@@ -43,36 +43,134 @@ export class Renderer {
       ctx.stroke();
     }
     
-    // Heaters
-    for (const heater of state.heaters) {
-      ctx.shadowColor = '#ff6600';
-      ctx.shadowBlur = 20;
-      ctx.fillStyle = '#331100';
+    // Powerlines (draw before other props)
+    for (const line of state.powerLines) {
+      const dx = line.to.x - line.from.x;
+      const dy = line.to.y - line.from.y;
+      const length = Math.sqrt(dx * dx + dy * dy);
+      const sag = Math.min(20, length * 0.15);
+      
+      const midX = (line.from.x + line.to.x) / 2;
+      const midY = (line.from.y + line.to.y) / 2 + sag;
+      
+      ctx.strokeStyle = '#666677';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(heater.points[0].x, heater.points[0].y);
-      for(let i=1; i<heater.points.length; i++) ctx.lineTo(heater.points[i].x, heater.points[i].y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#ff6600';
-      ctx.lineWidth = 3;
+      ctx.moveTo(line.from.x, line.from.y);
+      ctx.quadraticCurveTo(midX, midY, line.to.x, line.to.y);
       ctx.stroke();
+      
+      // Connection points
+      ctx.fillStyle = '#888899';
+      ctx.beginPath();
+      ctx.arc(line.from.x, line.from.y, 3, 0, Math.PI * 2);
+      ctx.arc(line.to.x, line.to.y, 3, 0, Math.PI * 2);
+      ctx.fill();
     }
     
-    // Coolers
-    for (const cooler of state.coolers) {
-      ctx.shadowColor = '#00ccff';
-      ctx.shadowBlur = 20;
-      ctx.fillStyle = '#001133';
-      ctx.beginPath();
-      ctx.moveTo(cooler.points[0].x, cooler.points[0].y);
-      for(let i=1; i<cooler.points.length; i++) ctx.lineTo(cooler.points[i].x, cooler.points[i].y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#00ccff';
+    // Batteries
+    for (const battery of state.batteries) {
+      const size = state.grid.cellSize * 0.8;
+      const { pos, charge, maxCharge, type } = battery;
+      
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      
+      // Battery body
+      ctx.fillStyle = type === 'battery_small' ? '#2a3a2a' : '#2a2a4a';
+      ctx.strokeStyle = type === 'battery_small' ? '#4a6a4a' : '#4a4a8a';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-size/2, -size/2, size, size);
+      ctx.strokeRect(-size/2, -size/2, size, size);
+      
+      // Charge indicator
+      const chargePercent = charge / maxCharge;
+      const barHeight = size * 0.6;
+      const barY = -barHeight / 2;
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fillRect(-size/2 + 4, barY, size - 8, barHeight);
+      ctx.fillStyle = chargePercent > 0.5 ? '#4ade80' : chargePercent > 0.2 ? '#fbbf24' : '#ef4444';
+      ctx.fillRect(-size/2 + 4, barY + barHeight * (1 - chargePercent), size - 8, barHeight * chargePercent);
+      
+      // Terminal nub
+      ctx.fillStyle = '#888899';
+      ctx.fillRect(-4, -size/2 - 4, 8, 4);
+      
+      ctx.restore();
+    }
+    
+    // Heaters (1-cell devices)
+    for (const heater of state.heaters) {
+      const size = state.grid.cellSize * 0.7;
+      const { pos, powered } = heater;
+      
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      
+      if (powered) {
+        ctx.shadowColor = '#ff6600';
+        ctx.shadowBlur = 20;
+      }
+      
+      ctx.fillStyle = powered ? '#551100' : '#331100';
+      ctx.strokeStyle = powered ? '#ff8833' : '#884422';
       ctx.lineWidth = 3;
+      
+      // Device body
+      ctx.beginPath();
+      ctx.arc(0, 0, size/2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
+      
+      // Heating coil pattern
+      ctx.strokeStyle = powered ? '#ffaa66' : '#664422';
+      ctx.lineWidth = 2;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.arc(0, i * 5, 8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    }
+    
+    // Coolers (1-cell devices)
+    for (const cooler of state.coolers) {
+      const size = state.grid.cellSize * 0.7;
+      const { pos, powered } = cooler;
+      
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      
+      if (powered) {
+        ctx.shadowColor = '#00ccff';
+        ctx.shadowBlur = 20;
+      }
+      
+      ctx.fillStyle = powered ? '#001155' : '#001133';
+      ctx.strokeStyle = powered ? '#3399ff' : '#224488';
+      ctx.lineWidth = 3;
+      
+      // Device body
+      ctx.beginPath();
+      ctx.arc(0, 0, size/2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      
+      // Cooling pattern
+      ctx.strokeStyle = powered ? '#66ccff' : '#224466';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(angle) * size * 0.35, Math.sin(angle) * size * 0.35);
+        ctx.stroke();
+      }
+      
+      ctx.shadowBlur = 0;
+      ctx.restore();
     }
     
     // Power Wheels
@@ -419,6 +517,8 @@ export class Renderer {
     const { ctx, worldMouse, tool, settings, drawStart } = state;
     const mouse = worldMouse;
     
+    if (!tool) return;
+    
     // Apply camera transform for world-space cursor
     ctx.save();
     ctx.scale(state.camera.zoom, state.camera.zoom);
@@ -440,8 +540,44 @@ export class Renderer {
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.setLineDash([]);
-    } else if (['wall', 'heater', 'cooler'].includes(tool)) {
-      // Draw preview line when dragging
+    } else if (tool === 'powerline') {
+      if (drawStart && state.mouse.pressed) {
+        const dx = mouse.x - drawStart.x;
+        const dy = mouse.y - drawStart.y;
+        const length = Math.sqrt(dx * dx + dy * dy);
+        const maxLength = state.grid.cellSize * 10;
+        
+        const sag = Math.min(20, length * 0.15);
+        const midX = (drawStart.x + mouse.x) / 2;
+        const midY = (drawStart.y + mouse.y) / 2 + sag;
+        
+        ctx.strokeStyle = length > maxLength ? '#ff4444' : '#88ff88';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(drawStart.x, drawStart.y);
+        ctx.quadraticCurveTo(midX, midY, mouse.x, mouse.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        
+        if (state.gameMode === 'challenge') {
+          const cost = Economy.getCost('powerline');
+          ctx.font = 'bold 16px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = state.currency >= cost ? '#fbbf24' : '#ef4444';
+          ctx.fillText(`$${cost}`, mouse.x + 20, mouse.y - 20);
+        }
+      } else {
+        ctx.strokeStyle = '#88ff88';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(mouse.x - 10, mouse.y);
+        ctx.lineTo(mouse.x + 10, mouse.y);
+        ctx.moveTo(mouse.x, mouse.y - 10);
+        ctx.lineTo(mouse.x, mouse.y + 10);
+        ctx.stroke();
+      }
+    } else if (tool === 'wall') {
       if (drawStart && state.mouse.pressed) {
         const dx = mouse.x - drawStart.x;
         const dy = mouse.y - drawStart.y;
@@ -457,11 +593,8 @@ export class Renderer {
           Math.abs(curr - rawAngle) < Math.abs(prev - rawAngle) ? curr : prev
         );
 
-        // Orthogonal check: Multiples of 90 degrees
         const angleDeg = Math.round(closestAngle * 180 / Math.PI);
         const isOrthogonal = angleDeg % 90 === 0;
-        
-        // Dual-mode snap: Orthogonal uses full cell, others use subgrid
         const snapStep = isOrthogonal ? cellSize : subgrid;
         const snappedLength = Math.max(snapStep, Math.round(length / snapStep) * snapStep);
 
@@ -479,8 +612,8 @@ export class Renderer {
           { x: drawStart.x - nx * thickness/2, y: drawStart.y - ny * thickness/2 },
         ];
 
-        ctx.fillStyle = tool === 'wall' ? 'rgba(58, 58, 74, 0.4)' : tool === 'heater' ? 'rgba(255, 102, 0, 0.4)' : 'rgba(0, 204, 255, 0.4)';
-        ctx.strokeStyle = tool === 'wall' ? '#3a3a4a' : tool === 'heater' ? '#ff6600' : '#00ccff';
+        ctx.fillStyle = 'rgba(58, 58, 74, 0.4)';
+        ctx.strokeStyle = '#3a3a4a';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
@@ -489,17 +622,15 @@ export class Renderer {
         ctx.fill();
         ctx.stroke();
 
-        // Challenge mode cost preview
         if (state.gameMode === 'challenge') {
-          const cost = Economy.getCost(tool, snappedLength);
+          const cost = Economy.getCost('wall', snappedLength);
           ctx.font = 'bold 16px monospace';
           ctx.textAlign = 'left';
           ctx.fillStyle = state.currency >= cost ? '#fbbf24' : '#ef4444';
           ctx.fillText(`$${cost}`, mouse.x + 20, mouse.y - 20);
         }
       } else {
-        // Show crosshair when not dragging
-        ctx.strokeStyle = tool === 'wall' ? '#888' : tool === 'heater' ? '#ff6600' : '#00ccff';
+        ctx.strokeStyle = '#888';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(mouse.x - 10, mouse.y);
@@ -507,6 +638,30 @@ export class Renderer {
         ctx.moveTo(mouse.x, mouse.y - 10);
         ctx.lineTo(mouse.x, mouse.y + 10);
         ctx.stroke();
+      }
+    } else if (['heater', 'cooler', 'battery_small', 'battery_large', 'wheel', 'manual_wheel'].includes(tool)) {
+      // Grid placement preview
+      const cellSize = state.grid.cellSize;
+      const gridX = Math.floor(mouse.x / cellSize);
+      const gridY = Math.floor(mouse.y / cellSize);
+      const worldX = (gridX + 0.5) * cellSize;
+      const worldY = (gridY + 0.5) * cellSize;
+      
+      const occupied = state.grid.occupied.has(`${gridX},${gridY}`);
+      ctx.fillStyle = occupied ? 'rgba(255, 100, 100, 0.3)' : 'rgba(100, 255, 100, 0.2)';
+      ctx.strokeStyle = occupied ? '#ff6666' : '#66ff66';
+      ctx.lineWidth = 2;
+      
+      const size = cellSize * 0.8;
+      ctx.fillRect(worldX - size/2, worldY - size/2, size, size);
+      ctx.strokeRect(worldX - size/2, worldY - size/2, size, size);
+      
+      if (state.gameMode === 'challenge' && !occupied) {
+        const cost = Economy.getCost(tool);
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = state.currency >= cost ? '#fbbf24' : '#ef4444';
+        ctx.fillText(`$${cost}`, worldX, worldY + size/2 + 20);
       }
     }
     

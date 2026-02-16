@@ -16,9 +16,8 @@ export class CollisionSystem {
     if (p.pos.y < radius) { p.pos.y = radius; p.vel.y *= -0.4; }
     if (p.pos.y > worldHeight - radius) { p.pos.y = worldHeight - radius; p.vel.y *= -0.3; }
 
-    // 2. Prop Collisions (Walls, Heaters, Coolers)
-    const handleProp = (obj, isHeater, isCooler) => {
-      // Derive the original segment from the 4 points (0+3 = start, 1+2 = end)
+    // 2. Wall Collisions
+    const handleWall = (obj) => {
       const startX = (obj.points[0].x + obj.points[3].x) * 0.5;
       const startY = (obj.points[0].y + obj.points[3].y) * 0.5;
       const endX = (obj.points[1].x + obj.points[2].x) * 0.5;
@@ -30,7 +29,6 @@ export class CollisionSystem {
       const l2 = dx * dx + dy * dy;
       if (l2 < 0.1) return;
 
-      // Project particle onto segment
       let t = ((p.pos.x - startX) * dx + (p.pos.y - startY) * dy) / l2;
       t = Math.max(0, Math.min(1, t));
 
@@ -42,7 +40,6 @@ export class CollisionSystem {
       const dist2 = distDX * distDX + distDY * distDY;
       const minDist = (propThickness * 0.5) + radius;
 
-      // Solid collision resolution
       if (dist2 < minDist * minDist) {
         const dist = Math.sqrt(dist2) || 0.0001;
         const nx = distDX / dist;
@@ -52,7 +49,6 @@ export class CollisionSystem {
         p.pos.x += nx * penetration;
         p.pos.y += ny * penetration;
 
-        // Bounce and friction response
         const vDotN = p.vel.x * nx + p.vel.y * ny;
         if (vDotN < 0) {
           const bounce = 0.25;
@@ -60,18 +56,29 @@ export class CollisionSystem {
           p.vel.x = (p.vel.x - nx * vDotN) * friction - nx * vDotN * bounce;
           p.vel.y = (p.vel.y - ny * vDotN) * friction - ny * vDotN * bounce;
         }
-
-        // Thermal effects from contact
-        if (isHeater) p.temperature = Math.min(1, p.temperature + 0.15 * dt);
-        if (isCooler) p.temperature = Math.max(0, p.temperature - 0.15 * dt);
       }
     };
 
-    state.walls.forEach(w => handleProp(w, false, false));
-    state.heaters.forEach(h => handleProp(h, true, false));
-    state.coolers.forEach(c => handleProp(c, false, true));
+    state.walls.forEach(w => handleWall(w));
 
-    // 3. Manual Generator Collisions (2x2 solid blocks)
+    // 3. Heater/Cooler Collisions (1 cell devices)
+    for (const heater of state.heaters) {
+      if (!heater.powered) continue;
+      const d = Math.sqrt((p.pos.x - heater.pos.x)**2 + (p.pos.y - heater.pos.y)**2);
+      if (d < state.grid.cellSize * 0.7) {
+        p.temperature = Math.min(1, p.temperature + 0.2 * dt);
+      }
+    }
+    
+    for (const cooler of state.coolers) {
+      if (!cooler.powered) continue;
+      const d = Math.sqrt((p.pos.x - cooler.pos.x)**2 + (p.pos.y - cooler.pos.y)**2);
+      if (d < state.grid.cellSize * 0.7) {
+        p.temperature = Math.max(0, p.temperature - 0.2 * dt);
+      }
+    }
+
+    // 4. Manual Generator Collisions (2x2 solid blocks)
     for (const mWheel of state.manualWheels) {
       const cellSize = state.grid.cellSize;
       const left = mWheel.pos.x - cellSize;

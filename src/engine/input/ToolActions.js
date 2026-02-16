@@ -84,23 +84,31 @@ export class ToolActions {
     const wCount = state.walls.length;
     const hCount = state.heaters.length;
     const cCount = state.coolers.length;
+    const bCount = state.batteries.length;
+    const plCount = state.powerLines.length;
     const whCount = state.wheels.length;
     const mwhCount = state.manualWheels.length;
 
     state.walls = eraseFromArray(state.walls);
-    state.heaters = eraseFromArray(state.heaters);
-    state.coolers = eraseFromArray(state.coolers);
+    state.heaters = state.heaters.filter(h => dist(h.pos, {x: mx, y: my}) > brush);
+    state.coolers = state.coolers.filter(c => dist(c.pos, {x: mx, y: my}) > brush);
+    state.batteries = state.batteries.filter(b => dist(b.pos, {x: mx, y: my}) > brush);
+    state.powerLines = state.powerLines.filter(pl => {
+      return dist(pl.from, {x: mx, y: my}) > brush && dist(pl.to, {x: mx, y: my}) > brush;
+    });
     state.wheels = state.wheels.filter(w => dist(w.pos, {x: mx, y: my}) > brush);
-    
-    const initialManual = state.manualWheels.length;
     state.manualWheels = state.manualWheels.filter(w => dist(w.pos, {x: mx, y: my}) > brush);
 
     if (wCount !== state.walls.length || hCount !== state.heaters.length || 
-        cCount !== state.coolers.length || whCount !== state.wheels.length ||
+        cCount !== state.coolers.length || bCount !== state.batteries.length ||
+        plCount !== state.powerLines.length || whCount !== state.wheels.length ||
         mwhCount !== state.manualWheels.length) {
       
-      // Rebuild grid occupancy if props were erased
+      // Rebuild grid occupancy
       state.grid.occupied.clear();
+      state.heaters.forEach(h => state.grid.occupied.set(`${h.gridX},${h.gridY}`, 'heater'));
+      state.coolers.forEach(c => state.grid.occupied.set(`${c.gridX},${c.gridY}`, 'cooler'));
+      state.batteries.forEach(b => state.grid.occupied.set(`${b.gridX},${b.gridY}`, b.type));
       state.wheels.forEach(w => state.grid.occupied.set(`${w.gridX},${w.gridY}`, 'wheel'));
       state.manualWheels.forEach(w => {
         for(let ox=0; ox<2; ox++) {

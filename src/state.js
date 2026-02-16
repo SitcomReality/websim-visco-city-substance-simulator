@@ -7,12 +7,14 @@ export const state = {
   walls: [],
   heaters: [],
   coolers: [],
+  batteries: [],
+  powerLines: [],
   manualWheels: [],
   heatEffects: [],
   
   settings: { ...DEFAULT_SETTINGS },
   
-  tool: 'add',
+  tool: null,
   paused: false,
   showParticles: false,
   showHeatMap: false,
@@ -62,6 +64,8 @@ export const state = {
     this.walls = [];
     this.heaters = [];
     this.coolers = [];
+    this.batteries = [];
+    this.powerLines = [];
     this.wheels = [];
     this.manualWheels = [];
     this.electricity = 0;
@@ -79,10 +83,25 @@ export const state = {
 
   saveLevel() {
     const data = {
-      version: 2, // Grid-based version
+      version: 3,
       walls: this.walls,
-      heaters: this.heaters,
-      coolers: this.coolers,
+      heaters: this.heaters.map(h => ({
+        gridX: h.gridX,
+        gridY: h.gridY,
+        powered: h.powered
+      })),
+      coolers: this.coolers.map(c => ({
+        gridX: c.gridX,
+        gridY: c.gridY,
+        powered: c.powered
+      })),
+      batteries: this.batteries.map(b => ({
+        gridX: b.gridX,
+        gridY: b.gridY,
+        type: b.type,
+        charge: b.charge
+      })),
+      powerLines: this.powerLines,
       wheels: this.wheels.map(w => ({
         gridX: w.gridX,
         gridY: w.gridY
@@ -95,23 +114,64 @@ export const state = {
       electricity: this.electricity,
       gameMode: this.gameMode
     };
-    localStorage.setItem('visco_city_save_v2', JSON.stringify(data));
+    localStorage.setItem('visco_city_save_v3', JSON.stringify(data));
   },
 
   loadLevel() {
-    const saved = localStorage.getItem('visco_city_save_v2');
+    const saved = localStorage.getItem('visco_city_save_v3');
     if (!saved) return false;
     try {
       const data = JSON.parse(saved);
       this.walls = data.walls || [];
-      this.heaters = data.heaters || [];
-      this.coolers = data.coolers || [];
       
-      // Load wheels from grid positions, spawning them stationary
+      const loadedHeaters = data.heaters || [];
+      this.heaters = loadedHeaters.map(h => {
+        const worldX = (h.gridX + 0.5) * CELL_SIZE;
+        const worldY = (h.gridY + 0.5) * CELL_SIZE;
+        this.grid.occupied.set(`${h.gridX},${h.gridY}`, 'heater');
+        return {
+          gridX: h.gridX,
+          gridY: h.gridY,
+          pos: { x: worldX, y: worldY },
+          powered: h.powered || false
+        };
+      });
+      
+      const loadedCoolers = data.coolers || [];
+      this.coolers = loadedCoolers.map(c => {
+        const worldX = (c.gridX + 0.5) * CELL_SIZE;
+        const worldY = (c.gridY + 0.5) * CELL_SIZE;
+        this.grid.occupied.set(`${c.gridX},${c.gridY}`, 'cooler');
+        return {
+          gridX: c.gridX,
+          gridY: c.gridY,
+          pos: { x: worldX, y: worldY },
+          powered: c.powered || false
+        };
+      });
+      
+      const loadedBatteries = data.batteries || [];
+      this.batteries = loadedBatteries.map(b => {
+        const worldX = (b.gridX + 0.5) * CELL_SIZE;
+        const worldY = (b.gridY + 0.5) * CELL_SIZE;
+        this.grid.occupied.set(`${b.gridX},${b.gridY}`, b.type);
+        return {
+          gridX: b.gridX,
+          gridY: b.gridY,
+          pos: { x: worldX, y: worldY },
+          type: b.type,
+          charge: b.charge || 0,
+          maxCharge: b.type === 'battery_small' ? 100 : 500
+        };
+      });
+      
+      this.powerLines = data.powerLines || [];
+      
       const loadedWheels = data.wheels || [];
       this.wheels = loadedWheels.map(w => {
         const worldX = (w.gridX + 0.5) * CELL_SIZE;
         const worldY = (w.gridY + 0.5) * CELL_SIZE;
+        this.grid.occupied.set(`${w.gridX},${w.gridY}`, 'wheel');
         return {
           gridX: w.gridX,
           gridY: w.gridY,
@@ -123,21 +183,10 @@ export const state = {
         };
       });
       
-      this.currency = typeof data.currency === 'number' ? data.currency : this.currency;
-      this.electricity = typeof data.electricity === 'number' ? data.electricity : this.electricity;
-      this.gameMode = data.gameMode || 'creative';
-      
-      // Rebuild grid occupancy
-      this.grid.occupied.clear();
-      this.wheels.forEach(w => {
-        this.grid.occupied.set(`${w.gridX},${w.gridY}`, 'wheel');
-      });
-
       const loadedManual = data.manualWheels || [];
       this.manualWheels = loadedManual.map(w => {
         const worldX = (w.gridX + 1) * CELL_SIZE;
         const worldY = (w.gridY + 1) * CELL_SIZE;
-        // Occupy 2x2 cells
         for(let ox=0; ox<2; ox++) {
           for(let oy=0; oy<2; oy++) {
             this.grid.occupied.set(`${w.gridX + ox},${w.gridY + oy}`, 'manual_wheel');
@@ -153,6 +202,10 @@ export const state = {
           accAngle: 0
         };
       });
+      
+      this.currency = typeof data.currency === 'number' ? data.currency : this.currency;
+      this.electricity = typeof data.electricity === 'number' ? data.electricity : this.electricity;
+      this.gameMode = data.gameMode || 'creative';
       
       return true;
     } catch (e) {

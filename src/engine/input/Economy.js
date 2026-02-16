@@ -8,8 +8,6 @@ export class Economy {
   static getCost(type, length = 1) {
     if (state.gameMode !== 'challenge') return 0;
     if (type === 'wall') return Math.floor(length * (COSTS.wallPerUnit || 0));
-    if (type === 'heater') return Math.floor(length * (COSTS.heaterPerUnit || 0));
-    if (type === 'cooler') return Math.floor(length * (COSTS.coolerPerUnit || 0));
     if (type === 'particle') return COSTS.particle;
     return COSTS[type] || 0;
   }

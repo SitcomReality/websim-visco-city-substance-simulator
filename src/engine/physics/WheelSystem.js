@@ -24,6 +24,9 @@ export class WheelSystem {
   static update(state, dt) {
     let needsSave = false;
 
+    // Update power network
+    this.updatePowerNetwork(state);
+
     // Regular Power Wheels
     for (const wheel of state.wheels) {
       // Ensure accumulator fields exist
@@ -105,6 +108,54 @@ export class WheelSystem {
     if (needsSave) {
       state.saveLevel();
     }
+  }
+
+  static updatePowerNetwork(state) {
+    // Reset powered status
+    state.heaters.forEach(h => h.powered = false);
+    state.coolers.forEach(c => c.powered = false);
+
+    // For each power line, check if it connects a battery to a device
+    for (const line of state.powerLines) {
+      const battery = this.findDeviceAt(state.batteries, line.from) || this.findDeviceAt(state.batteries, line.to);
+      
+      if (battery && battery.charge > 0) {
+        const heater = this.findDeviceAt(state.heaters, line.from) || this.findDeviceAt(state.heaters, line.to);
+        const cooler = this.findDeviceAt(state.coolers, line.from) || this.findDeviceAt(state.coolers, line.to);
+        
+        if (heater) {
+          heater.powered = true;
+          battery.charge = Math.max(0, battery.charge - 0.1);
+        }
+        if (cooler) {
+          cooler.powered = true;
+          battery.charge = Math.max(0, battery.charge - 0.1);
+        }
+      }
+      
+      // Charge batteries from generators
+      const wheel = this.findDeviceAt(state.wheels, line.from) || this.findDeviceAt(state.wheels, line.to);
+      const manualWheel = this.findDeviceAt(state.manualWheels, line.from) || this.findDeviceAt(state.manualWheels, line.to);
+      
+      if (battery && (wheel || manualWheel)) {
+        // Charge from wheel rotation
+        if (wheel && Math.abs(wheel.angularVel) > 0.01) {
+          battery.charge = Math.min(battery.maxCharge, battery.charge + Math.abs(wheel.angularVel) * 0.5);
+        }
+        if (manualWheel && Math.abs(manualWheel.angularVel) > 0.01) {
+          battery.charge = Math.min(battery.maxCharge, battery.charge + Math.abs(manualWheel.angularVel) * 0.5);
+        }
+      }
+    }
+  }
+
+  static findDeviceAt(devices, pos) {
+    const threshold = 30;
+    return devices.find(d => {
+      const dx = d.pos.x - pos.x;
+      const dy = d.pos.y - pos.y;
+      return Math.sqrt(dx * dx + dy * dy) < threshold;
+    });
   }
 
   static addManualImpulse(wheel) {
