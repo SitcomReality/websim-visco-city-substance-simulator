@@ -46,7 +46,69 @@ class App {
     state.camera.y = worldHeight / 2 - state.canvas.height / (2 * state.camera.zoom);
   }
 
+  // Ensure the level has explicit boundary walls recorded (keeps grid occupancy consistent).
+  // This method is safe to call even if boundaries are already present.
+  updateBoundaryWalls() {
+    const w = state.grid.size * state.grid.cellSize;
+    const h = state.grid.size * state.grid.cellSize;
+    const thickness = state.grid.cellSize;
 
+    // Create rectangle around the world edges as walls (as four quads).
+    const top = {
+      points: [
+        { x: 0, y: 0 },
+        { x: w, y: 0 },
+        { x: w, y: thickness },
+        { x: 0, y: thickness }
+      ],
+      angle: 0,
+      length: w
+    };
+    const bottom = {
+      points: [
+        { x: 0, y: h - thickness },
+        { x: w, y: h - thickness },
+        { x: w, y: h },
+        { x: 0, y: h }
+      ],
+      angle: 0,
+      length: w
+    };
+    const left = {
+      points: [
+        { x: 0, y: 0 },
+        { x: thickness, y: 0 },
+        { x: thickness, y: h },
+        { x: 0, y: h }
+      ],
+      angle: Math.PI / 2,
+      length: h
+    };
+    const right = {
+      points: [
+        { x: w - thickness, y: 0 },
+        { x: w, y: 0 },
+        { x: w, y: h },
+        { x: w - thickness, y: h }
+      ],
+      angle: Math.PI / 2,
+      length: h
+    };
+
+    // Replace any existing auto-generated boundary walls by filtering walls that match full-edge length,
+    // then append canonical boundary walls.
+    state.walls = state.walls.filter(wall => wall.length && wall.length < Math.max(w, h) - 1);
+    state.walls.push(top, bottom, left, right);
+
+    // Rebuild grid occupancy for props so future placement respects boundaries.
+    state.grid.occupied.clear();
+    for (const wheel of state.wheels) {
+      state.grid.occupied.set(`${wheel.gridX},${wheel.gridY}`, 'wheel');
+    }
+
+    // Persist that the level has boundaries (no change to particles/props beyond walls)
+    state.saveLevel();
+  }
 
   loop() {
     this.physics.update();
