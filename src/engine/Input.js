@@ -39,6 +39,8 @@ export class InputHandler {
       
       // Update world coordinates
       const world = screenToWorld(x, y);
+      state.worldMouse.lastX = state.worldMouse.x;
+      state.worldMouse.lastY = state.worldMouse.y;
       state.worldMouse.x = world.x;
       state.worldMouse.y = world.y;
 

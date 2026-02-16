@@ -39,11 +39,12 @@ class App {
   }
 
   centerCamera() {
+    if (!state.canvas || state.canvas.width === 0) return;
     const worldWidth = state.grid.size * state.grid.cellSize;
     const worldHeight = state.grid.size * state.grid.cellSize;
     
-    state.camera.x = worldWidth / 2 - state.canvas.width / (2 * state.camera.zoom);
-    state.camera.y = worldHeight / 2 - state.canvas.height / (2 * state.camera.zoom);
+    state.camera.x = worldWidth / 2 - (state.canvas.width / (2 * state.camera.zoom));
+    state.camera.y = worldHeight / 2 - (state.canvas.height / (2 * state.camera.zoom));
   }
 
 

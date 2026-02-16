@@ -154,11 +154,14 @@ export class Renderer {
       this.drawContiguous();
     }
 
+    // Draw elements that live in world-space but aren't affected by the camera scale/translation directly 
+    // (though these actually SHOULD be in world-space transform)
+    this.drawFloatingTexts();
+
     // Restore camera transform
     ctx.restore();
     
     // Draw UI elements in screen space
-    this.drawFloatingTexts();
     this.drawCursor();
   }
 

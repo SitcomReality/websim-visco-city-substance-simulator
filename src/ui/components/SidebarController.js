@@ -81,12 +81,12 @@ export class SidebarController {
             </button>
             <div class="section-content space-y-3">
                 <div class="grid grid-cols-2 gap-2">
-                    <button id="btn-toggle-particles" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">○ View</button>
-                    <button id="btn-toggle-heatmap" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">🌡️ Heat</button>
+                    <button id="btn-toggle-particles" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700 transition-colors">○ View</button>
+                    <button id="btn-toggle-heatmap" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700 transition-colors">🌡️ Heat</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <button id="btn-toggle-grid" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700"># Grid</button>
-                    <button id="btn-pause" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">⏸ Pause</button>
+                    <button id="btn-toggle-grid" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700 transition-colors"># Grid</button>
+                    ${state.gameMode === 'creative' ? `<button id="btn-pause" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">⏸ Pause</button>` : ''}
                 </div>
             </div>
         </div>
@@ -176,13 +176,12 @@ export class SidebarController {
   }
 
   initSimulation() {
-    if (state.gameMode === 'creative') {
-        this.initCreativeSimulationControls();
-    }
+    this.initSimulationControls();
   }
 
-  initCreativeSimulationControls() {
+  initSimulationControls() {
     const pauseBtn = document.getElementById('btn-pause');
+    if (!pauseBtn) return;
     pauseBtn.onclick = () => {
       state.paused = !state.paused;
       pauseBtn.innerHTML = state.paused ? '▶ Resume' : '⏸ Pause';
