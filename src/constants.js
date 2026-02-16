@@ -1,3 +1,6 @@
+export const GRID_SIZE = 32; // 32x32 cells
+export const CELL_SIZE = 40; // pixels per cell
+
 export const COLORS = [
   { h: 340, s: 85, l: 55 },  // Pink
   { h: 25, s: 90, l: 55 },   // Orange

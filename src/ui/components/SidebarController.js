@@ -84,9 +84,10 @@ export class SidebarController {
                     <button id="btn-toggle-particles" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">○ View</button>
                     <button id="btn-toggle-heatmap" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">🌡️ Heat</button>
                 </div>
-                <button id="btn-pause" class="w-full px-3 py-2 rounded-lg text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700 transition-all flex items-center justify-center gap-2">
-                    ⏸ Pause
-                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-toggle-grid" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700"># Grid</button>
+                    <button id="btn-pause" class="px-3 py-2 rounded-lg text-xs bg-neutral-800 text-neutral-300 border border-neutral-700">⏸ Pause</button>
+                </div>
             </div>
         </div>
 
@@ -184,7 +185,7 @@ export class SidebarController {
     const pauseBtn = document.getElementById('btn-pause');
     pauseBtn.onclick = () => {
       state.paused = !state.paused;
-      pauseBtn.innerHTML = state.paused ? '▶ Resume Simulation' : '⏸ Pause Simulation';
+      pauseBtn.innerHTML = state.paused ? '▶ Resume' : '⏸ Pause';
       pauseBtn.classList.toggle('bg-emerald-900', state.paused);
       pauseBtn.classList.toggle('text-emerald-300', state.paused);
       pauseBtn.classList.toggle('border-emerald-700', state.paused);
@@ -208,6 +209,14 @@ export class SidebarController {
       heatBtn.classList.toggle('text-white', state.showHeatMap);
       heatBtn.classList.toggle('border-red-900', state.showHeatMap);
     };
+
+    const gridBtn = document.getElementById('btn-toggle-grid');
+    gridBtn.onclick = () => {
+      state.showGrid = !state.showGrid;
+      gridBtn.classList.toggle('bg-violet-600', state.showGrid);
+      gridBtn.classList.toggle('text-white', state.showGrid);
+      gridBtn.classList.toggle('border-violet-500', state.showGrid);
+    };
   }
 
   initDangerZone() {
@@ -219,19 +228,6 @@ export class SidebarController {
     document.getElementById('btn-clear-props').onclick = () => {
         if(confirm('Clear all walls and props?')) {
             state.clearProps();
-            const w = state.canvas.width;
-            const h = state.canvas.height;
-            const wallThickness = 20;
-            state.walls.push({ 
-                points: [
-                    { x: wallThickness, y: wallThickness }, 
-                    { x: w - wallThickness, y: wallThickness }, 
-                    { x: w - wallThickness, y: h - wallThickness }, 
-                    { x: wallThickness, y: h - wallThickness }
-                ], 
-                color: '#333',
-                isBoundary: true
-            });
             state.saveLevel();
         }
     };

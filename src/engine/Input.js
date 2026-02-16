@@ -22,6 +22,13 @@ export class InputHandler {
       };
     };
 
+    const screenToWorld = (screenX, screenY) => {
+      return {
+        x: screenX / state.camera.zoom + state.camera.x,
+        y: screenY / state.camera.zoom + state.camera.y
+      };
+    };
+
     const handleMove = (clientX, clientY) => {
       const { x, y } = getLocalCoords(clientX, clientY);
       
@@ -29,11 +36,57 @@ export class InputHandler {
       state.mouse.lastY = state.mouse.y;
       state.mouse.x = x;
       state.mouse.y = y;
+      
+      // Update world coordinates
+      const world = screenToWorld(x, y);
+      state.worldMouse.x = world.x;
+      state.worldMouse.y = world.y;
 
       if (state.mouse.pressed) {
         this.processAction();
       }
     };
+    
+    // Zoom controls
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = -Math.sign(e.deltaY) * 0.1;
+      const oldZoom = state.camera.zoom;
+      state.camera.zoom = Math.max(state.camera.minZoom, Math.min(state.camera.maxZoom, state.camera.zoom + delta));
+      
+      // Zoom towards mouse position
+      const mouseWorld = screenToWorld(state.mouse.x, state.mouse.y);
+      state.camera.x += mouseWorld.x * (1 - state.camera.zoom / oldZoom);
+      state.camera.y += mouseWorld.y * (1 - state.camera.zoom / oldZoom);
+    }, { passive: false });
+    
+    // Pan with middle mouse or two-finger drag
+    let isPanning = false;
+    let panStart = { x: 0, y: 0 };
+    
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 1) { // Middle mouse
+        isPanning = true;
+        panStart = { x: e.clientX, y: e.clientY };
+        e.preventDefault();
+      }
+    });
+    
+    window.addEventListener('mousemove', (e) => {
+      if (isPanning) {
+        const dx = e.clientX - panStart.x;
+        const dy = e.clientY - panStart.y;
+        state.camera.x -= dx / state.camera.zoom;
+        state.camera.y -= dy / state.camera.zoom;
+        panStart = { x: e.clientX, y: e.clientY };
+      }
+    });
+    
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 1) {
+        isPanning = false;
+      }
+    });
 
     canvas.addEventListener('mousedown', (e) => {
       state.mouse.pressed = true;
@@ -82,16 +135,16 @@ export class InputHandler {
   }
 
   processStartAction() {
-    const { tool, mouse, particles, settings } = state;
+    const { tool, worldMouse, particles, settings } = state;
     if (tool === 'grab') {
       state.draggedParticles = [];
       particles.forEach((p, idx) => {
-        const d = dist(mouse, p.pos);
+        const d = dist(worldMouse, p.pos);
         if (d < settings.brushSize) {
           state.draggedParticles.push({
             index: idx,
-            offsetX: p.pos.x - mouse.x,
-            offsetY: p.pos.y - mouse.y
+            offsetX: p.pos.x - worldMouse.x,
+            offsetY: p.pos.y - worldMouse.y
           });
         }
       });
@@ -100,101 +153,161 @@ export class InputHandler {
         let nearest = -1;
         let minDist = 50;
         particles.forEach((p, idx) => {
-          const d = dist(mouse, p.pos);
+          const d = dist(worldMouse, p.pos);
           if (d < minDist) { minDist = d; nearest = idx; }
         });
         if (nearest >= 0) {
           state.draggedParticles.push({
             index: nearest,
-            offsetX: particles[nearest].pos.x - mouse.x,
-            offsetY: particles[nearest].pos.y - mouse.y
+            offsetX: particles[nearest].pos.x - worldMouse.x,
+            offsetY: particles[nearest].pos.y - worldMouse.y
           });
         }
       }
     } else if (['wall', 'heater', 'cooler', 'wheel'].includes(tool)) {
-      state.drawStart = { x: mouse.x, y: mouse.y };
+      state.drawStart = { x: worldMouse.x, y: worldMouse.y };
     }
   }
 
   processAction() {
-    const { tool, mouse } = state;
+    const { tool, worldMouse } = state;
     if (tool === 'grab' && state.draggedParticles.length > 0) {
       state.draggedParticles.forEach(dp => {
         const p = state.particles[dp.index];
         if (!p) return;
-        p.pos.x = mouse.x + dp.offsetX;
-        p.pos.y = mouse.y + dp.offsetY;
-        p.vel.x = (mouse.x - mouse.lastX) * 0.6;
-        p.vel.y = (mouse.y - mouse.lastY) * 0.6;
+        p.pos.x = worldMouse.x + dp.offsetX;
+        p.pos.y = worldMouse.y + dp.offsetY;
+        const dx = worldMouse.x - state.worldMouse.lastX || 0;
+        const dy = worldMouse.y - state.worldMouse.lastY || 0;
+        p.vel.x = dx * 0.6;
+        p.vel.y = dy * 0.6;
       });
     } else if (tool === 'add') {
-      ToolActions.addParticles(mouse.x, mouse.y);
+      ToolActions.addParticles(worldMouse.x, worldMouse.y);
     } else if (tool === 'erase_substance') {
-      ToolActions.eraseSubstance(mouse.x, mouse.y);
+      ToolActions.eraseSubstance(worldMouse.x, worldMouse.y);
     } else if (tool === 'erase_props') {
-      ToolActions.eraseProps(mouse.x, mouse.y);
+      ToolActions.eraseProps(worldMouse.x, worldMouse.y);
     } else if (tool === 'heat') {
-      ToolActions.heatParticles(mouse.x, mouse.y, true);
+      ToolActions.heatParticles(worldMouse.x, worldMouse.y, true);
     } else if (tool === 'cool') {
-      ToolActions.heatParticles(mouse.x, mouse.y, false);
+      ToolActions.heatParticles(worldMouse.x, worldMouse.y, false);
     }
+    
+    state.worldMouse.lastX = worldMouse.x;
+    state.worldMouse.lastY = worldMouse.y;
   }
 
   processEndAction() {
-    const { tool, mouse, drawStart } = state;
+    const { tool, worldMouse, drawStart } = state;
+    const cellSize = state.grid.cellSize;
     
     if (tool === 'wheel') {
         if (!Economy.canAfford('wheel')) return;
-        // Initialize wheel so the primary (special) spoke points upward
-        const initialAngle = -Math.PI / 2; // rotate CCW 90°
+        
+        // Snap to grid
+        const gridX = Math.floor(worldMouse.x / cellSize);
+        const gridY = Math.floor(worldMouse.y / cellSize);
+        
+        // Check if cell is occupied
+        const key = `${gridX},${gridY}`;
+        if (state.grid.occupied.has(key)) return;
+        
+        const worldX = (gridX + 0.5) * cellSize;
+        const worldY = (gridY + 0.5) * cellSize;
+        
         state.wheels.push({
-            pos: { x: mouse.x, y: mouse.y },
-            angle: initialAngle,
-            prevAngle: initialAngle,
+            gridX,
+            gridY,
+            pos: { x: worldX, y: worldY },
+            angle: -Math.PI / 2,
+            prevAngle: -Math.PI / 2,
             angularVel: 0,
-            accElectricity: 0 // Track for floating text
+            accAngle: 0
         });
-        Economy.deductCost('wheel', 1, mouse.x, mouse.y);
+        
+        state.grid.occupied.set(key, 'wheel');
+        Economy.deductCost('wheel', 1, worldX, worldY);
         state.saveLevel();
         return;
     }
 
     if (['wall', 'heater', 'cooler'].includes(tool) && drawStart) {
-      const dx = mouse.x - drawStart.x;
-      const dy = mouse.y - drawStart.y;
+      const dx = worldMouse.x - drawStart.x;
+      const dy = worldMouse.y - drawStart.y;
       const length = Math.sqrt(dx * dx + dy * dy);
       
-      if (length > 15) {
-        if (!Economy.canAfford(tool, length)) return;
+      if (length > cellSize * 0.5) {
+        // Determine angle and snap to allowed angles
+        let angle = Math.atan2(dy, dx);
+        const angles = [
+          0,                    // Horizontal right
+          Math.PI / 6,          // 30°
+          Math.PI / 4,          // 45°
+          Math.PI / 3,          // 60° (same as 180-30)
+          Math.PI / 2,          // 90° Vertical
+          2 * Math.PI / 3,      // 120°
+          3 * Math.PI / 4,      // 135°
+          5 * Math.PI / 6,      // 150°
+          Math.PI,              // 180° Horizontal left
+          -Math.PI / 6,         // -30°
+          -Math.PI / 4,         // -45°
+          -Math.PI / 3,         // -60°
+          -Math.PI / 2,         // -90°
+          -2 * Math.PI / 3,     // -120°
+          -3 * Math.PI / 4,     // -135°
+          -5 * Math.PI / 6      // -150°
+        ];
         
-        const thickness = 20;
-        const nx = -dy / length;
-        const ny = dx / length;
+        // Find closest allowed angle
+        let closestAngle = 0;
+        let minDiff = Math.PI * 2;
+        for (const a of angles) {
+          const diff = Math.abs(angle - a);
+          if (diff < minDiff) {
+            minDiff = diff;
+            closestAngle = a;
+          }
+        }
+        
+        // Snap length to grid cell multiples
+        const snappedLength = Math.round(length / cellSize) * cellSize;
+        if (snappedLength < cellSize) return;
+        
+        if (!Economy.canAfford(tool, snappedLength)) return;
+        
+        const endX = drawStart.x + Math.cos(closestAngle) * snappedLength;
+        const endY = drawStart.y + Math.sin(closestAngle) * snappedLength;
+        
+        const thickness = cellSize;
+        const nx = -Math.sin(closestAngle);
+        const ny = Math.cos(closestAngle);
         
         const obj = {
           points: [
             { x: drawStart.x + nx * thickness/2, y: drawStart.y + ny * thickness/2 },
-            { x: mouse.x + nx * thickness/2, y: mouse.y + ny * thickness/2 },
-            { x: mouse.x - nx * thickness/2, y: mouse.y - ny * thickness/2 },
+            { x: endX + nx * thickness/2, y: endY + ny * thickness/2 },
+            { x: endX - nx * thickness/2, y: endY - ny * thickness/2 },
             { x: drawStart.x - nx * thickness/2, y: drawStart.y - ny * thickness/2 },
-          ]
+          ],
+          angle: closestAngle,
+          length: snappedLength
         };
         
         if (tool === 'wall') {
           state.walls.push(obj);
-          Economy.deductCost('wall', length, mouse.x, mouse.y);
+          Economy.deductCost('wall', snappedLength, endX, endY);
         } else if (tool === 'heater') {
           state.heaters.push(obj);
-          Economy.deductCost('heater', length, mouse.x, mouse.y);
+          Economy.deductCost('heater', snappedLength, endX, endY);
         } else if (tool === 'cooler') {
           state.coolers.push(obj);
-          Economy.deductCost('cooler', length, mouse.x, mouse.y);
+          Economy.deductCost('cooler', snappedLength, endX, endY);
         }
         state.saveLevel();
       }
     }
 
-    // Ensure currency and general state is saved after any interaction
     state.saveLevel();
   }
 }

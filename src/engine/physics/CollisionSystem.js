@@ -6,27 +6,24 @@ import { lerp } from 'math';
 export class CollisionSystem {
   static resolveStaticCollisions(p, state, dt) {
     const s = state.settings;
-    const width = state.canvas.width;
-    const height = state.canvas.height;
+    const worldWidth = state.grid.size * state.grid.cellSize;
+    const worldHeight = state.grid.size * state.grid.cellSize;
     const radius = s.particleSpacing * 0.45;
-    const wallThickness = 20;
 
-    // 1. Boundary Collisions (Outer Box)
-    if (p.pos.x < wallThickness + radius) { p.pos.x = wallThickness + radius; p.vel.x *= -0.4; }
-    if (p.pos.x > width - wallThickness - radius) { p.pos.x = width - wallThickness - radius; p.vel.x *= -0.4; }
-    if (p.pos.y < wallThickness + radius) { p.pos.y = wallThickness + radius; p.vel.y *= -0.4; }
-    if (p.pos.y > height - wallThickness - radius) { p.pos.y = height - wallThickness - radius; p.vel.y *= -0.3; }
+    // 1. World Boundary Collisions
+    if (p.pos.x < radius) { p.pos.x = radius; p.vel.x *= -0.4; }
+    if (p.pos.x > worldWidth - radius) { p.pos.x = worldWidth - radius; p.vel.x *= -0.4; }
+    if (p.pos.y < radius) { p.pos.y = radius; p.vel.y *= -0.4; }
+    if (p.pos.y > worldHeight - radius) { p.pos.y = worldHeight - radius; p.vel.y *= -0.3; }
 
     // 2. Prop Collisions (Walls, Heaters, Coolers)
     const handleProp = (obj, isHeater, isCooler) => {
-      if (obj.isBoundary) return; // Boundary handled by box logic above
-      
       // Derive the original segment from the 4 points (0+3 = start, 1+2 = end)
       const startX = (obj.points[0].x + obj.points[3].x) * 0.5;
       const startY = (obj.points[0].y + obj.points[3].y) * 0.5;
       const endX = (obj.points[1].x + obj.points[2].x) * 0.5;
       const endY = (obj.points[1].y + obj.points[2].y) * 0.5;
-      const propThickness = 20;
+      const propThickness = state.grid.cellSize;
 
       const dx = endX - startX;
       const dy = endY - startY;

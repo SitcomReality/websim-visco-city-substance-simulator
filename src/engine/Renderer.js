@@ -14,11 +14,18 @@ export class Renderer {
     if (!ctx) return;
 
     // Clear background
-    const bgGrad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 0, canvas.width/2, canvas.height/2, canvas.width*0.7);
-    bgGrad.addColorStop(0, '#12121a');
-    bgGrad.addColorStop(1, '#08080c');
-    ctx.fillStyle = bgGrad;
+    ctx.fillStyle = '#0a0a0f';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // Apply camera transform
+    ctx.save();
+    ctx.scale(state.camera.zoom, state.camera.zoom);
+    ctx.translate(-state.camera.x, -state.camera.y);
+    
+    // Draw grid if enabled
+    if (state.showGrid) {
+      this.drawGrid();
+    }
 
     // Walls
     for (const wall of state.walls) {
@@ -147,8 +154,39 @@ export class Renderer {
       this.drawContiguous();
     }
 
+    // Restore camera transform
+    ctx.restore();
+    
+    // Draw UI elements in screen space
     this.drawFloatingTexts();
     this.drawCursor();
+  }
+
+  drawGrid() {
+    const { ctx } = state;
+    const cellSize = state.grid.cellSize;
+    const gridSize = state.grid.size;
+    
+    ctx.strokeStyle = 'rgba(100, 100, 120, 0.15)';
+    ctx.lineWidth = 1;
+    
+    // Vertical lines
+    for (let i = 0; i <= gridSize; i++) {
+      const x = i * cellSize;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, gridSize * cellSize);
+      ctx.stroke();
+    }
+    
+    // Horizontal lines
+    for (let i = 0; i <= gridSize; i++) {
+      const y = i * cellSize;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(gridSize * cellSize, y);
+      ctx.stroke();
+    }
   }
 
   drawDiscrete() {
@@ -278,7 +316,13 @@ export class Renderer {
   }
 
   drawCursor() {
-    const { ctx, mouse, tool, settings, drawStart } = state;
+    const { ctx, worldMouse, tool, settings, drawStart } = state;
+    const mouse = worldMouse;
+    
+    // Apply camera transform for world-space cursor
+    ctx.save();
+    ctx.scale(state.camera.zoom, state.camera.zoom);
+    ctx.translate(-state.camera.x, -state.camera.y);
     if (['add', 'heat', 'cool', 'erase_substance', 'erase_props', 'grab'].includes(tool)) {
       ctx.setLineDash([5, 5]);
       ctx.lineWidth = 2;
