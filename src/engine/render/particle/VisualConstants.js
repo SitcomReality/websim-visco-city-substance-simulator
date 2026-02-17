@@ -13,7 +13,7 @@ export const PARTICLE_VISUALS = {
   DISCRETE_TEMP_SIZE_GROWTH: 0.5, // How much the circle scales based on temp
   
   // Contiguous rendering - Springs/Connections
-  CONTIGUOUS_SPRING_WIDTH_MIN: 4,
+  CONTIGUOUS_SPRING_WIDTH_MIN: 10,
   CONTIGUOUS_SPRING_WIDTH_MAX: 22,
   CONTIGUOUS_SPRING_ALPHA_BASE: 0.22,
   
