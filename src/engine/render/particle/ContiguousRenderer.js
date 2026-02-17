@@ -52,36 +52,60 @@ export class ContiguousRenderer {
       }
     }
 
-    // 2. Draw particle glows
+    // 2. Draw particle glows & cores
     for (const p of particles) {
       const isGas = p.temperature >= state.settings.liquidToGasThreshold;
-      const baseSize = isGas ? V.GLOW_SIZE_GAS_BASE : V.GLOW_SIZE_LIQUID_BASE;
-      const size = baseSize + p.temperature * V.GLOW_SIZE_TEMP_SCALE;
-      
-      const grad = ctx.createRadialGradient(p.pos.x, p.pos.y, 0, p.pos.x, p.pos.y, size);
       const color = COLORS[parseInt(p.color)];
+
+      // --- Solid Core Drawing (for sludge/frozen) ---
+      // This makes cool sludge look more "solid" and less like a cloud.
+      const coreFadeRange = V.CORE_FADE_END - V.CORE_FADE_START;
+      const coreAlphaMult = 1 - Math.max(0, Math.min(1, (p.temperature - V.CORE_FADE_START) / coreFadeRange));
       
-      const tempAlpha = V.GLOW_ALPHA_TEMP_BASE + p.temperature * V.GLOW_ALPHA_TEMP_SCALE;
+      if (coreAlphaMult > 0.01) {
+        ctx.globalCompositeOperation = 'source-over';
+        const coreAlpha = V.CORE_ALPHA_MAX * coreAlphaMult;
+        if (state.showHeatMap) {
+          ctx.fillStyle = tempToHeatColor(p.temperature, coreAlpha);
+        } else {
+          ctx.fillStyle = `hsla(${color.h}, ${color.s}%, ${Math.min(100, color.l + 10)}%, ${coreAlpha})`;
+        }
+        ctx.beginPath();
+        ctx.arc(p.pos.x, p.pos.y, V.CORE_SIZE_BASE, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+      }
+
+      // --- Hazy Glow Drawing ---
+      // We use a power function for the temperature-alpha so it stays sharp/cold longer
+      const baseSize = isGas ? V.GLOW_SIZE_GAS_BASE : V.GLOW_SIZE_LIQUID_BASE;
+      const size = baseSize + Math.pow(p.temperature, 1.5) * V.GLOW_SIZE_TEMP_SCALE;
+      
+      const tempAlpha = V.GLOW_ALPHA_TEMP_BASE + Math.pow(p.temperature, 2) * V.GLOW_ALPHA_TEMP_SCALE;
       const baseOpacity = isGas ? V.GLOW_BASE_OPACITY_GAS : V.GLOW_BASE_OPACITY_LIQUID;
       const alpha = baseOpacity * tempAlpha;
-      const hueShift = p.temperature * V.GLOW_HUE_SHIFT_MAX;
-
-      if (state.showHeatMap) { 
-        grad.addColorStop(0, tempToHeatColor(p.temperature, alpha)); 
-        grad.addColorStop(0.5, tempToHeatColor(p.temperature, alpha * V.GLOW_GRADIENT_MID_STOP)); 
-        grad.addColorStop(1, 'transparent'); 
-      } else {
-        const coreHsl = `hsla(${color.h + hueShift}, ${color.s}%, ${color.l}%, ${alpha})`;
-        const midHsl = `hsla(${color.h + hueShift}, ${color.s}%, ${color.l}%, ${alpha * V.GLOW_GRADIENT_MID_STOP})`;
-        grad.addColorStop(0, coreHsl); 
-        grad.addColorStop(0.4, midHsl); 
-        grad.addColorStop(1, 'transparent');
-      }
       
-      ctx.fillStyle = grad; 
-      ctx.beginPath(); 
-      ctx.arc(p.pos.x, p.pos.y, size, 0, Math.PI * 2); 
-      ctx.fill();
+      if (alpha > 0.005) {
+        const grad = ctx.createRadialGradient(p.pos.x, p.pos.y, 0, p.pos.x, p.pos.y, size);
+        const hueShift = p.temperature * V.GLOW_HUE_SHIFT_MAX;
+
+        if (state.showHeatMap) { 
+          grad.addColorStop(0, tempToHeatColor(p.temperature, alpha)); 
+          grad.addColorStop(0.5, tempToHeatColor(p.temperature, alpha * V.GLOW_GRADIENT_MID_STOP)); 
+          grad.addColorStop(1, 'transparent'); 
+        } else {
+          const coreHsl = `hsla(${color.h + hueShift}, ${color.s}%, ${color.l}%, ${alpha})`;
+          const midHsl = `hsla(${color.h + hueShift}, ${color.s}%, ${color.l}%, ${alpha * V.GLOW_GRADIENT_MID_STOP})`;
+          grad.addColorStop(0, coreHsl); 
+          grad.addColorStop(0.4, midHsl); 
+          grad.addColorStop(1, 'transparent');
+        }
+        
+        ctx.fillStyle = grad; 
+        ctx.beginPath(); 
+        ctx.arc(p.pos.x, p.pos.y, size, 0, Math.PI * 2); 
+        ctx.fill();
+      }
     }
     
     ctx.globalCompositeOperation = 'source-over';
