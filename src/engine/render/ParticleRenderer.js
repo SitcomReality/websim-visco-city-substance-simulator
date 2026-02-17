@@ -62,7 +62,8 @@ export class ParticleRenderer {
         const color2 = COLORS[parseInt(p2.color)];
         const avgColor = { h: (color1.h + color2.h) / 2, s: (color1.s + color2.s) / 2, l: (color1.l + color2.l) / 2 };
         const stretchFactor = Math.min(1, spring.restLength / d);
-        const width = (18 + avgTemp * 8) * stretchFactor;
+        // Scale connection width based on temperature: frozen is much thinner
+        const width = (4 + avgTemp * 22) * stretchFactor;
         const grad = ctx.createLinearGradient(p1.pos.x, p1.pos.y, p2.pos.x, p2.pos.y);
         const connAlpha = 0.22 * stretchFactor;
         if (state.showHeatMap) {
@@ -77,10 +78,13 @@ export class ParticleRenderer {
     }
     for (const p of state.particles) {
       const isGas = p.temperature >= state.settings.liquidToGasThreshold;
-      const size = isGas ? 40 + p.temperature * 10 : 32 + p.temperature * 8;
+      // Glow width scales significantly with temperature: frozen is thin, hot is thick
+      const size = (isGas ? 15 : 8) + p.temperature * 35;
       const grad = ctx.createRadialGradient(p.pos.x, p.pos.y, 0, p.pos.x, p.pos.y, size);
       const color = COLORS[parseInt(p.color)];
-      const baseAlpha = isGas ? 0.12 : 0.3;
+      // Strength also scales: frozen is fainter
+      const tempAlpha = 0.4 + p.temperature * 0.6;
+      const baseAlpha = (isGas ? 0.12 : 0.3) * tempAlpha;
       const hueShift = p.temperature * 20;
       if (state.showHeatMap) { grad.addColorStop(0, tempToHeatColor(p.temperature, baseAlpha)); grad.addColorStop(0.5, tempToHeatColor(p.temperature, baseAlpha * 0.4)); grad.addColorStop(1, 'transparent'); }
       else {
