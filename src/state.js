@@ -31,6 +31,7 @@ export const state = {
   wheels: [],
   electricity: 0,
   floatingTexts: [],
+  powerlineFlashes: new Map(), // Map of powerline index -> flash intensity
   
   gameMode: null,
   currency: 1000,

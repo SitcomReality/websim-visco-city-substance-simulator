@@ -59,3 +59,9 @@ export const COSTS = {
   battery_large: 400,
   powerline: 10,
 };
+
+// Power consumption constants
+export const HEATER_POWER_DURATION_MS = 1000;
+export const COOLER_POWER_DURATION_MS = 1000;
+export const HEATER_ELECTRICITY_COST = 1;
+export const COOLER_ELECTRICITY_COST = 1;

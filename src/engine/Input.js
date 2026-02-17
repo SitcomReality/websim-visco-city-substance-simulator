@@ -329,7 +329,8 @@ export class InputHandler {
             gridX,
             gridY,
             pos: { x: worldX, y: worldY },
-            powered: false
+            powered: false,
+            powerTimer: 0
         };
         
         if (tool === 'heater') state.heaters.push(device);
@@ -375,6 +376,24 @@ export class InputHandler {
         
         if (length > 10 && length <= maxLength) {
             if (!Economy.canAfford('powerline')) return;
+            
+            // Validate both endpoints are on electrical devices
+            const findDevice = (pos) => {
+              const threshold = cellSize * 0.6;
+              return state.batteries.find(d => dist(d.pos, pos) < threshold) ||
+                     state.wheels.find(d => dist(d.pos, pos) < threshold) ||
+                     state.manualWheels.find(d => dist(d.pos, pos) < threshold) ||
+                     state.heaters.find(d => dist(d.pos, pos) < threshold) ||
+                     state.coolers.find(d => dist(d.pos, pos) < threshold);
+            };
+            
+            const startDevice = findDevice(drawStart);
+            const endDevice = findDevice(worldMouse);
+            
+            if (!startDevice || !endDevice) {
+              Economy.spawnFloatingText(worldMouse.x, worldMouse.y - 30, 'Need device at both ends', '#ef4444');
+              return;
+            }
             
             state.powerLines.push({
                 from: { x: drawStart.x, y: drawStart.y },

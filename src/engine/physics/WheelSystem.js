@@ -1,5 +1,6 @@
 import { dist } from 'math';
 import { Economy } from '../input/Economy.js';
+import { HEATER_ELECTRICITY_COST, COOLER_ELECTRICITY_COST, HEATER_POWER_DURATION_MS, COOLER_POWER_DURATION_MS } from 'constants';
 
 /**
  * WheelSystem constants — tune these to adjust responsiveness, max torque,
@@ -23,6 +24,21 @@ const MANUAL_DAMPING = 0.99993;
 export class WheelSystem {
   static update(state, dt) {
     let needsSave = false;
+
+    // Decay power timers on all consumers
+    const deltaMs = dt * 1000;
+    state.heaters.forEach(h => {
+      if (h.powerTimer > 0) {
+        h.powerTimer = Math.max(0, h.powerTimer - deltaMs);
+        h.powered = h.powerTimer > 0;
+      }
+    });
+    state.coolers.forEach(c => {
+      if (c.powerTimer > 0) {
+        c.powerTimer = Math.max(0, c.powerTimer - deltaMs);
+        c.powered = c.powerTimer > 0;
+      }
+    });
 
     // Update power network
     this.updatePowerNetwork(state);
@@ -111,42 +127,84 @@ export class WheelSystem {
   }
 
   static updatePowerNetwork(state) {
-    // Reset powered status
-    state.heaters.forEach(h => h.powered = false);
-    state.coolers.forEach(c => c.powered = false);
-
-    // For each power line, check if it connects a battery to a device
-    for (const line of state.powerLines) {
-      const battery = this.findDeviceAt(state.batteries, line.from) || this.findDeviceAt(state.batteries, line.to);
-      
-      if (battery && battery.charge > 0) {
-        const heater = this.findDeviceAt(state.heaters, line.from) || this.findDeviceAt(state.heaters, line.to);
-        const cooler = this.findDeviceAt(state.coolers, line.from) || this.findDeviceAt(state.coolers, line.to);
-        
-        if (heater) {
-          heater.powered = true;
-          battery.charge = Math.max(0, battery.charge - 0.1);
-        }
-        if (cooler) {
-          cooler.powered = true;
-          battery.charge = Math.max(0, battery.charge - 0.1);
-        }
+    // Decay powerline flashes
+    state.powerlineFlashes.forEach((intensity, idx) => {
+      const newIntensity = intensity * 0.85;
+      if (newIntensity < 0.05) {
+        state.powerlineFlashes.delete(idx);
+      } else {
+        state.powerlineFlashes.set(idx, newIntensity);
       }
-      
-      // Charge batteries from generators
+    });
+
+    // Process each powerline
+    state.powerLines.forEach((line, lineIdx) => {
+      // Find connected devices
+      const battery = this.findDeviceAt(state.batteries, line.from) || this.findDeviceAt(state.batteries, line.to);
       const wheel = this.findDeviceAt(state.wheels, line.from) || this.findDeviceAt(state.wheels, line.to);
       const manualWheel = this.findDeviceAt(state.manualWheels, line.from) || this.findDeviceAt(state.manualWheels, line.to);
+      const heater = this.findDeviceAt(state.heaters, line.from) || this.findDeviceAt(state.heaters, line.to);
+      const cooler = this.findDeviceAt(state.coolers, line.from) || this.findDeviceAt(state.coolers, line.to);
+
+      // Producers: wheels, manualWheels, batteries (when charged)
+      const hasProducer = wheel || manualWheel || (battery && battery.charge >= 1);
       
-      if (battery && (wheel || manualWheel)) {
-        // Charge from wheel rotation
-        if (wheel && Math.abs(wheel.angularVel) > 0.01) {
-          battery.charge = Math.min(battery.maxCharge, battery.charge + Math.abs(wheel.angularVel) * 0.5);
-        }
-        if (manualWheel && Math.abs(manualWheel.angularVel) > 0.01) {
-          battery.charge = Math.min(battery.maxCharge, battery.charge + Math.abs(manualWheel.angularVel) * 0.5);
+      // Consumers: heaters, coolers, batteries (when not full)
+      const consumer = heater || cooler || (battery && battery.charge < battery.maxCharge);
+
+      if (!hasProducer || !consumer) return;
+
+      let powerTransferred = false;
+
+      // Try to power heater
+      if (heater && heater.powerTimer <= 0) {
+        if (battery && battery.charge >= HEATER_ELECTRICITY_COST) {
+          battery.charge -= HEATER_ELECTRICITY_COST;
+          heater.powerTimer = HEATER_POWER_DURATION_MS;
+          heater.powered = true;
+          powerTransferred = true;
+        } else if ((wheel || manualWheel) && state.electricity >= HEATER_ELECTRICITY_COST) {
+          state.electricity -= HEATER_ELECTRICITY_COST;
+          heater.powerTimer = HEATER_POWER_DURATION_MS;
+          heater.powered = true;
+          powerTransferred = true;
         }
       }
-    }
+
+      // Try to power cooler
+      if (cooler && cooler.powerTimer <= 0) {
+        if (battery && battery.charge >= COOLER_ELECTRICITY_COST) {
+          battery.charge -= COOLER_ELECTRICITY_COST;
+          cooler.powerTimer = COOLER_POWER_DURATION_MS;
+          cooler.powered = true;
+          powerTransferred = true;
+        } else if ((wheel || manualWheel) && state.electricity >= COOLER_ELECTRICITY_COST) {
+          state.electricity -= COOLER_ELECTRICITY_COST;
+          cooler.powerTimer = COOLER_POWER_DURATION_MS;
+          cooler.powered = true;
+          powerTransferred = true;
+        }
+      }
+
+      // Charge battery from generators (still continuous for smooth charging)
+      if (battery && battery.charge < battery.maxCharge) {
+        if (wheel && Math.abs(wheel.angularVel) > 0.01) {
+          const chargeRate = Math.abs(wheel.angularVel) * 0.5;
+          battery.charge = Math.min(battery.maxCharge, battery.charge + chargeRate);
+          powerTransferred = true;
+        }
+        if (manualWheel && Math.abs(manualWheel.angularVel) > 0.01) {
+          const chargeRate = Math.abs(manualWheel.angularVel) * 0.5;
+          battery.charge = Math.min(battery.maxCharge, battery.charge + chargeRate);
+          powerTransferred = true;
+        }
+      }
+
+      // Light up powerline when power flows
+      if (powerTransferred) {
+        state.powerlineFlashes.set(lineIdx, 1.0);
+      }
+    });
   }
 
   static findDeviceAt(devices, pos) {

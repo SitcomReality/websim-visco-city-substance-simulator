@@ -3,10 +3,10 @@ import { CELL_SIZE } from '../constants.js';
 export class Persistence {
   static serialize(state) {
     return {
-      version: 3,
+      version: 4,
       walls: state.walls,
-      heaters: state.heaters.map(h => ({ gridX: h.gridX, gridY: h.gridY, powered: h.powered })),
-      coolers: state.coolers.map(c => ({ gridX: c.gridX, gridY: c.gridY, powered: c.powered })),
+      heaters: state.heaters.map(h => ({ gridX: h.gridX, gridY: h.gridY, powered: h.powered, powerTimer: h.powerTimer || 0 })),
+      coolers: state.coolers.map(c => ({ gridX: c.gridX, gridY: c.gridY, powered: c.powered, powerTimer: c.powerTimer || 0 })),
       batteries: state.batteries.map(b => ({ gridX: b.gridX, gridY: b.gridY, type: b.type, charge: b.charge })),
       powerLines: state.powerLines,
       wheels: state.wheels.map(w => ({ gridX: w.gridX, gridY: w.gridY })),
@@ -22,11 +22,11 @@ export class Persistence {
     state.walls = data.walls || [];
     state.heaters = (data.heaters || []).map(h => {
       state.grid.occupied.set(`${h.gridX},${h.gridY}`, 'heater');
-      return { gridX: h.gridX, gridY: h.gridY, pos: { x: (h.gridX + 0.5) * CELL_SIZE, y: (h.gridY + 0.5) * CELL_SIZE }, powered: h.powered || false };
+      return { gridX: h.gridX, gridY: h.gridY, pos: { x: (h.gridX + 0.5) * CELL_SIZE, y: (h.gridY + 0.5) * CELL_SIZE }, powered: h.powered || false, powerTimer: h.powerTimer || 0 };
     });
     state.coolers = (data.coolers || []).map(c => {
       state.grid.occupied.set(`${c.gridX},${c.gridY}`, 'cooler');
-      return { gridX: c.gridX, gridY: c.gridY, pos: { x: (c.gridX + 0.5) * CELL_SIZE, y: (c.gridY + 0.5) * CELL_SIZE }, powered: c.powered || false };
+      return { gridX: c.gridX, gridY: c.gridY, pos: { x: (c.gridX + 0.5) * CELL_SIZE, y: (c.gridY + 0.5) * CELL_SIZE }, powered: c.powered || false, powerTimer: c.powerTimer || 0 };
     });
     state.batteries = (data.batteries || []).map(b => {
       state.grid.occupied.set(`${b.gridX},${b.gridY}`, b.type);
@@ -48,11 +48,11 @@ export class Persistence {
 
   static save(state) {
     const data = this.serialize(state);
-    localStorage.setItem('visco_city_save_v3', JSON.stringify(data));
+    localStorage.setItem('visco_city_save_v4', JSON.stringify(data));
   }
 
   static load(state) {
-    const saved = localStorage.getItem('visco_city_save_v3');
+    const saved = localStorage.getItem('visco_city_save_v4');
     if (!saved) return false;
     try {
       const data = JSON.parse(saved);

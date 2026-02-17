@@ -29,25 +29,38 @@ export class PropRenderer {
   }
 
   static drawPowerlines(ctx) {
-    for (const line of state.powerLines) {
+    state.powerLines.forEach((line, idx) => {
       const dx = line.to.x - line.from.x;
       const dy = line.to.y - line.from.y;
       const length = Math.sqrt(dx * dx + dy * dy);
       const sag = Math.min(20, length * 0.15);
       const midX = (line.from.x + line.to.x) / 2;
       const midY = (line.from.y + line.to.y) / 2 + sag;
-      ctx.strokeStyle = '#666677';
-      ctx.lineWidth = 2;
+      
+      const flash = state.powerlineFlashes.get(idx) || 0;
+      
+      if (flash > 0) {
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 15 * flash;
+        ctx.strokeStyle = `rgba(34, 211, 238, ${0.4 + flash * 0.6})`;
+        ctx.lineWidth = 2 + flash * 2;
+      } else {
+        ctx.strokeStyle = '#666677';
+        ctx.lineWidth = 2;
+      }
+      
       ctx.beginPath();
       ctx.moveTo(line.from.x, line.from.y);
       ctx.quadraticCurveTo(midX, midY, line.to.x, line.to.y);
       ctx.stroke();
-      ctx.fillStyle = '#888899';
+      ctx.shadowBlur = 0;
+      
+      ctx.fillStyle = flash > 0 ? '#22d3ee' : '#888899';
       ctx.beginPath();
       ctx.arc(line.from.x, line.from.y, 3, 0, Math.PI * 2);
       ctx.arc(line.to.x, line.to.y, 3, 0, Math.PI * 2);
       ctx.fill();
-    }
+    });
   }
 
   static drawBatteries(ctx) {
