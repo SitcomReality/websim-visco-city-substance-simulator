@@ -33,8 +33,8 @@ export class PhysicsEngine {
     // 3. Spring/Constraint Processor
     SpringSystem.update(state);
     
-    // 4. Power Wheels logic
-    WheelSystem.update(state, 1.0);
+    // 4. Power Wheels logic (pass frame dt in seconds; ~1/60s per frame)
+    WheelSystem.update(state, 1 / 60);
 
     // 5. Physics Integration with Sub-stepping
     const damping = Math.pow(s.damping, dt);
