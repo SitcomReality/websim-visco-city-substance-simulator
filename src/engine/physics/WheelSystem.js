@@ -112,7 +112,7 @@ export class WheelSystem {
       else state.powerlineFlashes.set(idx, newIntensity);
     });
 
-    // Heater/Cooler "Pull" Logic: If empty, try to get energy from connected batteries or global grid
+    // Heater/Cooler "Pull" Logic: If empty, try to get energy ONLY from connected batteries
     [...state.heaters, ...state.coolers].forEach(device => {
       if (device.powerTimer <= 0) {
         const lines = state.powerLines.map((l, idx) => ({l, idx})).filter(item => 
@@ -122,23 +122,14 @@ export class WheelSystem {
         for (const item of lines) {
           const otherEnd = this.isNear(item.l.from, device.pos) ? item.l.to : item.l.from;
           
-          // Try to pull from connected battery
+          // Pull strictly from connected batteries that have charge
           const battery = state.batteries.find(b => this.isNear(b.pos, otherEnd));
           if (battery && battery.charge >= 1) {
             battery.charge -= 1;
             device.powerTimer = HEATER_POWER_DURATION_MS;
             device.powered = true;
             state.powerlineFlashes.set(item.idx, 1.0);
-            return;
-          }
-
-          // Fallback: Pull from global pool through any connected line
-          if (state.electricity >= 1) {
-            state.electricity -= 1;
-            device.powerTimer = HEATER_POWER_DURATION_MS;
-            device.powered = true;
-            state.powerlineFlashes.set(item.idx, 1.0);
-            return;
+            return; 
           }
         }
       }
@@ -154,12 +145,12 @@ export class WheelSystem {
         this.isNear(item.l.from, source.pos) || this.isNear(item.l.to, source.pos)
       );
 
-      // 1. Prioritize empty heaters/coolers
+      // 1. Prioritize heaters/coolers (reset timer to 1000ms if hit)
       for (const item of lines) {
         const otherEnd = this.isNear(item.l.from, source.pos) ? item.l.to : item.l.from;
         const consumer = state.heaters.find(h => this.isNear(h.pos, otherEnd)) || 
                          state.coolers.find(c => this.isNear(c.pos, otherEnd));
-        if (consumer && consumer.powerTimer <= 200) { // Slight overlap for smooth operation
+        if (consumer) {
           consumer.powerTimer = HEATER_POWER_DURATION_MS;
           consumer.powered = true;
           state.powerlineFlashes.set(item.idx, 1.0);
