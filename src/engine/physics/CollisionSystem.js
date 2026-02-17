@@ -59,7 +59,10 @@ export class CollisionSystem {
       }
     };
 
-    state.walls.forEach(w => handleWall(w));
+    // Run wall resolution twice so deep/corner penetrations are pushed out more robustly
+    for (let iter = 0; iter < 2; iter++) {
+      state.walls.forEach(w => handleWall(w));
+    }
 
     // 3. Heater/Cooler Collisions (1 cell devices)
     for (const heater of state.heaters) {
