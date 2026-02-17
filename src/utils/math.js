@@ -23,8 +23,8 @@ export function tempToHeatColor(temp, alpha = 1) {
   const t = Math.max(0, Math.min(1, temp));
 
   // Define cold (blue) and hot (red) in RGB
-  const cold = { r: 40, g: 120, b: 255 };   // vivid blue
-  const hot  = { r: 255, g: 50,  b: 30  };   // warm red
+  const cold = { r: 0, g: 145, b: 255 };   // vivid blue
+  const hot  = { r: 163, g: 14,  b: 0  };   // warm red
 
   // Interpolate RGB linearly
   const r = Math.round(cold.r + (hot.r - cold.r) * t);
