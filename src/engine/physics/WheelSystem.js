@@ -25,40 +25,29 @@ export class WheelSystem {
   static update(state, dt) {
     let needsSave = false;
 
-    // Decay power timers on all consumers
-    const deltaMs = dt * 1000;
+    // Decay power timers on all consumers based on frame time (~16.6ms at 60fps)
+    const frameMs = 16.6 * dt;
     state.heaters.forEach(h => {
-      if (h.powerTimer > 0) {
-        h.powerTimer = Math.max(0, h.powerTimer - deltaMs);
-        h.powered = h.powerTimer > 0;
-      }
+      h.powerTimer = Math.max(0, h.powerTimer - frameMs);
+      h.powered = h.powerTimer > 0;
     });
     state.coolers.forEach(c => {
-      if (c.powerTimer > 0) {
-        c.powerTimer = Math.max(0, c.powerTimer - deltaMs);
-        c.powered = c.powerTimer > 0;
-      }
+      c.powerTimer = Math.max(0, c.powerTimer - frameMs);
+      c.powered = c.powerTimer > 0;
     });
 
-    // Update power network
+    // Update power network pull logic
     this.updatePowerNetwork(state);
 
     // Regular Power Wheels
     for (const wheel of state.wheels) {
-      // Ensure accumulator fields exist
       if (wheel.accAngle === undefined) wheel.accAngle = 0;
       if (wheel.prevAngle === undefined) wheel.prevAngle = wheel.angle || 0;
 
-      // Apply rotation
       wheel.angle += wheel.angularVel * dt;
-      
-      // Friction/Damping
       wheel.angularVel *= Math.pow(ANGULAR_DAMPING_BASE, dt * 60);
       
-      // Track actual rotation of the hub (which also moves the primary spoke)
       let delta = wheel.angle - wheel.prevAngle;
-
-      // Normalize delta to [-PI, PI] to handle wraparound cleanly
       const TWO_PI = Math.PI * 2;
       if (delta > Math.PI) delta -= TWO_PI;
       else if (delta < -Math.PI) delta += TWO_PI;
@@ -67,19 +56,11 @@ export class WheelSystem {
       wheel.accAngle += delta;
 
       let earned = 0;
-      // Track full revolutions in either direction
-      while (wheel.accAngle >= TWO_PI) {
-        earned++;
-        wheel.accAngle -= TWO_PI;
-      }
-      while (wheel.accAngle <= -TWO_PI) {
-        earned++;
-        wheel.accAngle += TWO_PI;
-      }
+      while (wheel.accAngle >= TWO_PI) { earned++; wheel.accAngle -= TWO_PI; }
+      while (wheel.accAngle <= -TWO_PI) { earned++; wheel.accAngle += TWO_PI; }
 
       if (earned > 0) {
-        state.electricity += earned;
-        Economy.spawnFloatingText(wheel.pos.x, wheel.pos.y - 60, `+${earned}⚡`, "#22d3ee");
+        this.distributePower(state, wheel, earned, "#22d3ee");
         needsSave = true;
       }
     }
@@ -87,13 +68,11 @@ export class WheelSystem {
     // Manual Crank Generators
     const now = Date.now();
     for (const mWheel of state.manualWheels) {
-      // Auto-click logic
       if (state.activeManualWheel === mWheel && (now - state.lastAutoClickTime) >= 500) {
         this.addManualImpulse(mWheel);
         state.lastAutoClickTime = now;
       }
 
-      // Visual pulse decay — scale per-update without the extra *60 so clicks produce a visible pulse
       if (mWheel.pulse > 0) mWheel.pulse -= 0.08 * dt;
       if (mWheel.pulse < 0) mWheel.pulse = 0;
 
@@ -114,8 +93,7 @@ export class WheelSystem {
       while (mWheel.accAngle <= -TWO_PI) { earned++; mWheel.accAngle += TWO_PI; }
 
       if (earned > 0) {
-        state.electricity += earned;
-        Economy.spawnFloatingText(mWheel.pos.x, mWheel.pos.y - 40, `+${earned}⚡`, "#fbbf24");
+        this.distributePower(state, mWheel, earned, "#fbbf24");
         needsSave = true;
       }
     }
@@ -130,91 +108,91 @@ export class WheelSystem {
     // Decay powerline flashes
     state.powerlineFlashes.forEach((intensity, idx) => {
       const newIntensity = intensity * 0.85;
-      if (newIntensity < 0.05) {
-        state.powerlineFlashes.delete(idx);
-      } else {
-        state.powerlineFlashes.set(idx, newIntensity);
-      }
+      if (newIntensity < 0.05) state.powerlineFlashes.delete(idx);
+      else state.powerlineFlashes.set(idx, newIntensity);
     });
 
-    // Process each powerline
-    state.powerLines.forEach((line, lineIdx) => {
-      // Find connected devices
-      const battery = this.findDeviceAt(state.batteries, line.from) || this.findDeviceAt(state.batteries, line.to);
-      const wheel = this.findDeviceAt(state.wheels, line.from) || this.findDeviceAt(state.wheels, line.to);
-      const manualWheel = this.findDeviceAt(state.manualWheels, line.from) || this.findDeviceAt(state.manualWheels, line.to);
-      const heater = this.findDeviceAt(state.heaters, line.from) || this.findDeviceAt(state.heaters, line.to);
-      const cooler = this.findDeviceAt(state.coolers, line.from) || this.findDeviceAt(state.coolers, line.to);
+    // Heater/Cooler "Pull" Logic: If empty, try to get energy from connected batteries or global grid
+    [...state.heaters, ...state.coolers].forEach(device => {
+      if (device.powerTimer <= 0) {
+        const lines = state.powerLines.map((l, idx) => ({l, idx})).filter(item => 
+          this.isNear(item.l.from, device.pos) || this.isNear(item.l.to, device.pos)
+        );
 
-      // Producers: wheels, manualWheels, batteries (when charged)
-      const hasProducer = wheel || manualWheel || (battery && battery.charge >= 1);
-      
-      // Consumers: heaters, coolers, batteries (when not full)
-      const consumer = heater || cooler || (battery && battery.charge < battery.maxCharge);
+        for (const item of lines) {
+          const otherEnd = this.isNear(item.l.from, device.pos) ? item.l.to : item.l.from;
+          
+          // Try to pull from connected battery
+          const battery = state.batteries.find(b => this.isNear(b.pos, otherEnd));
+          if (battery && battery.charge >= 1) {
+            battery.charge -= 1;
+            device.powerTimer = HEATER_POWER_DURATION_MS;
+            device.powered = true;
+            state.powerlineFlashes.set(item.idx, 1.0);
+            return;
+          }
 
-      if (!hasProducer || !consumer) return;
-
-      let powerTransferred = false;
-
-      // Try to power heater
-      if (heater && heater.powerTimer <= 0) {
-        if (battery && battery.charge >= HEATER_ELECTRICITY_COST) {
-          battery.charge -= HEATER_ELECTRICITY_COST;
-          heater.powerTimer = HEATER_POWER_DURATION_MS;
-          heater.powered = true;
-          powerTransferred = true;
-        } else if ((wheel || manualWheel) && state.electricity >= HEATER_ELECTRICITY_COST) {
-          state.electricity -= HEATER_ELECTRICITY_COST;
-          heater.powerTimer = HEATER_POWER_DURATION_MS;
-          heater.powered = true;
-          powerTransferred = true;
+          // Fallback: Pull from global pool through any connected line
+          if (state.electricity >= 1) {
+            state.electricity -= 1;
+            device.powerTimer = HEATER_POWER_DURATION_MS;
+            device.powered = true;
+            state.powerlineFlashes.set(item.idx, 1.0);
+            return;
+          }
         }
-      }
-
-      // Try to power cooler
-      if (cooler && cooler.powerTimer <= 0) {
-        if (battery && battery.charge >= COOLER_ELECTRICITY_COST) {
-          battery.charge -= COOLER_ELECTRICITY_COST;
-          cooler.powerTimer = COOLER_POWER_DURATION_MS;
-          cooler.powered = true;
-          powerTransferred = true;
-        } else if ((wheel || manualWheel) && state.electricity >= COOLER_ELECTRICITY_COST) {
-          state.electricity -= COOLER_ELECTRICITY_COST;
-          cooler.powerTimer = COOLER_POWER_DURATION_MS;
-          cooler.powered = true;
-          powerTransferred = true;
-        }
-      }
-
-      // Charge battery from generators (still continuous for smooth charging)
-      if (battery && battery.charge < battery.maxCharge) {
-        if (wheel && Math.abs(wheel.angularVel) > 0.01) {
-          const chargeRate = Math.abs(wheel.angularVel) * 0.5;
-          battery.charge = Math.min(battery.maxCharge, battery.charge + chargeRate);
-          powerTransferred = true;
-        }
-        if (manualWheel && Math.abs(manualWheel.angularVel) > 0.01) {
-          const chargeRate = Math.abs(manualWheel.angularVel) * 0.5;
-          battery.charge = Math.min(battery.maxCharge, battery.charge + chargeRate);
-          powerTransferred = true;
-        }
-      }
-
-      // Light up powerline when power flows
-      if (powerTransferred) {
-        state.powerlineFlashes.set(lineIdx, 1.0);
       }
     });
   }
 
-  static findDeviceAt(devices, pos) {
-    const threshold = 30;
-    return devices.find(d => {
-      const dx = d.pos.x - pos.x;
-      const dy = d.pos.y - pos.y;
-      return Math.sqrt(dx * dx + dy * dy) < threshold;
-    });
+  static distributePower(state, source, amount, textColor) {
+    Economy.spawnFloatingText(source.pos.x, source.pos.y - 40, `+${amount}⚡`, textColor);
+    
+    for (let i = 0; i < amount; i++) {
+      let handled = false;
+      const lines = state.powerLines.map((l, idx) => ({l, idx})).filter(item => 
+        this.isNear(item.l.from, source.pos) || this.isNear(item.l.to, source.pos)
+      );
+
+      // 1. Prioritize empty heaters/coolers
+      for (const item of lines) {
+        const otherEnd = this.isNear(item.l.from, source.pos) ? item.l.to : item.l.from;
+        const consumer = state.heaters.find(h => this.isNear(h.pos, otherEnd)) || 
+                         state.coolers.find(c => this.isNear(c.pos, otherEnd));
+        if (consumer && consumer.powerTimer <= 200) { // Slight overlap for smooth operation
+          consumer.powerTimer = HEATER_POWER_DURATION_MS;
+          consumer.powered = true;
+          state.powerlineFlashes.set(item.idx, 1.0);
+          handled = true;
+          break;
+        }
+      }
+      if (handled) continue;
+
+      // 2. Secondary: Charge connected batteries
+      for (const item of lines) {
+        const otherEnd = this.isNear(item.l.from, source.pos) ? item.l.to : item.l.from;
+        const battery = state.batteries.find(b => this.isNear(b.pos, otherEnd));
+        if (battery && battery.charge < battery.maxCharge) {
+          battery.charge++;
+          state.powerlineFlashes.set(item.idx, 1.0);
+          handled = true;
+          break;
+        }
+      }
+
+      // 3. Fallback: Add to global bank
+      if (!handled) {
+        state.electricity++;
+      }
+    }
   }
+
+  static isNear(p1, p2) {
+    return dist(p1, p2) < 30;
+  }
+
+
 
   static addManualImpulse(wheel) {
     wheel.angularVel = Math.min(MANUAL_SPEED_CAP, wheel.angularVel + (MANUAL_CLICK_IMPULSE / MANUAL_INERTIA));
